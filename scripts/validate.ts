@@ -577,8 +577,20 @@ export function check(root: string): Problem[] {
     );
 
   // WebAssembly modules (spec v2 part 1.1): listed, named, pure, in size.
+  //
+  // Documented fork of the template's wasm section, for this repository
+  // only (see AGENTS.md's part: wasm): the manifest's `wasm` block here is
+  // a refusal corpus, not the plugin's loadable surface. The template's
+  // rules — every listed module must instantiate, carry a name section,
+  // keep pure imports, stay under 8 MiB, and be loaded by the driver —
+  // are exactly the rules the corpus teaches refusals FOR, so applying
+  // them to the fixtures would fail the corpus for doing its job. The
+  // module the driver really loads (`playground`) keeps every template
+  // rule; `tests/corpus.test.ts` holds the corpus laws (pins, verdicts,
+  // sizes, offline). The template owner should weigh this fork at review.
   const modules =
     manifest.wasm && typeof manifest.wasm === "object" && !Array.isArray(manifest.wasm) ? (manifest.wasm as { [k: string]: { path?: Json } }) : {};
+  const DRIVER_LOADED = ["playground"];
   let wasmBytes = 0;
   for (const [name, m] of Object.entries(modules)) {
     if (typeof m.path !== "string" || !exists(m.path)) {
@@ -587,6 +599,7 @@ export function check(root: string): Problem[] {
     }
     const bytes = fs.readFileSync(path.join(root, m.path));
     wasmBytes += bytes.length;
+    if (!DRIVER_LOADED.includes(name)) continue; // a teaching fixture: measured by tests/corpus.test.ts, not here
     if (bytes.length > 8 * 1024 * 1024) add(m.path, "(file)", "is over 8 MiB", "make the module smaller");
     let mod: WebAssembly.Module;
     try {
@@ -731,7 +744,9 @@ export function check(root: string): Problem[] {
     if (m[1] && !(m[1] in modules))
       add("tehas-plugin.json", "wasm", `the driver loads the module "${m[1]}", which the manifest does not list`, `list it under wasm.${m[1]}`);
   }
-  for (const name of Object.keys(modules)) {
+  for (const name of DRIVER_LOADED) {
+    // The fork above: only the module the driver really loads must be
+    // loaded; the corpus fixtures teach refusals and are never loaded.
     if (!new RegExp(`\\bwasm\\.load\\(\\s*["'\`]${name}["'\`]`).test(driverText))
       add("tehas-plugin.json", `wasm.${name}`, "is listed but the driver never loads it", "remove it from wasm, or load it");
   }

@@ -66,3 +66,11 @@ for crate in src/wasm/*/; do
   cp "build/wasm/$target/release/${name//-/_}.wasm" "dist/wasm/$name.wasm"
   echo "build: dist/wasm/$name.wasm made from $crate"
 done
+
+# The corpus after the crates: scripts/make-corpus.mjs measures and verifies
+# every module the manifest names in wasm (hand-written wat shapes, refusal
+# shapes, and NetWasm components from the pinned toolchain cache), and
+# verifies each file's sha256 against the pins in src/driver/corpus.data.ts.
+# `node scripts/make-corpus.mjs --record` rewrites those pins (needs
+# NETWASM_TOOLCHAIN for the component tier); this run checks them.
+node scripts/make-corpus.mjs

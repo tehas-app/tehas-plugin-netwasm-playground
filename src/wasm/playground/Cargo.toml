@@ -1,0 +1,20 @@
+# The playground module: pure compute for the corpus (spec v2 part 1.1).
+# bin/build builds it into dist/wasm/playground.wasm.
+[package]
+name = "playground"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+# Vetting refuses a module without its name section (spec v2 part 1.1).
+strip = false

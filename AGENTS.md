@@ -9,16 +9,25 @@ graded in review (repository conventions §6), and no grade is claimed
 here.
 
 <!-- opening -->
-This repository is a sample: the example plugin, and the template
-repository new tehas plugins start from. Its parts are demonstrations, and its data is
-random Interlingua test data. Nothing in it is a real feature to extend or
-ship. Keep it minimal and clear, and keep the demonstrations working. Do
-not add features.
+This repository is the NetWasm Playground: a complex-wasm testbench for
+the plugin wasm audit (spec v2 part 1.1 and H5). Its corpus is a small
+hand-written set of accepted pure-compute modules and refusal shapes
+(bad imports, shared memory, missing name section, malformed sections,
+an oversized import list, an over-deep type tree, a `.cwasm`), plus real
+WASI components compiled from C# by the pinned NetWasm.Playground v0.2.5
+toolchain. Every fixture is measured, never faked: the pins and facts in
+`src/driver/corpus.data.ts` come from `scripts/make-corpus.mjs --record`,
+and a fixture whose behaviour disagrees with its rule row fails the
+suite. The inspector view reads the small fixtures' bytes in browser JS
+and never hands anything to WebAssembly. Do not fake a fixture and do
+not weaken a test to make one pass; when the corpus must change, rerun
+`--record` and let the tests compare the change against the rule table.
 <!-- /opening -->
 
 The plugin follows plugin spec v2, revision 14 (the operator). `README.md` has the map
-and the commands; the template's `skills/make-a-plugin/SKILL.md`
-(tehas-app/tehas-plugin-example) has the whole path.
+and the commands; `skills/audit/SKILL.md` has the corpus and how to check
+a verdict by hand; the template it started from is
+tehas-app/tehas-plugin-example.
 
 ## What a plugin is
 
@@ -115,8 +124,9 @@ a drop comes back as `error` (`too-large`, `too-many`, `busy`). `src/view/source
 module that talks on the port.
 
 A press that acts as the person (an `issue:*` grant) gets a confirm the
-host draws. The example's one press, `hello`, acts as nobody and writes
-nothing, so it needs none.
+host draws. The plugin's one press, `inspect`, acts as nobody, so it
+needs none; it records its viewer in `/state/last-inspect.json` (the
+grants `keep` and `viewer:login`) and answers with the corpus read aloud.
 
 ## Commits and releases
 
@@ -142,14 +152,14 @@ Rules marked *lint* are in `biome.json`; the rest are for review.
 - **Strict, no `any`, `unknown` at the edges** (*lint*: `noExplicitAny`;
   tsc: `strict`, `noUncheckedIndexedAccess`).
   `const body: unknown = await res.json();`, then narrow it.
-- **One type per seam.** `Greeting` is the one shape of `/out/hello.json`.
+- **One type per seam.** `Report` is the one shape of `/out/corpus.json`.
 - **Pure core, effects at the edge, host calls behind one module.**
-  `answer(login, now)` is pure; only `main.ts` calls `fs.write` or
+  `vet(fact)` is pure; only `main.ts` calls `fs.write` or
   `wasm.load` (and `model-pure` in `.tehas/architecture.toml` checks it).
 - **Errors as values, no swallowed catch** (*lint*:
   `noEmptyBlockStatements`). `lookUp` returns `{ state: "failed", why }`.
 - **No default exports, small modules** (*lint*: `noDefaultExport`).
-  `export function hello()`, one subject to a file.
+  `export function explain(entry)`, one subject to a file.
 - **Readonly and const, no global state** (*lint*: `useConst`,
   `noParameterAssign`; `.tehas/architecture.toml`'s `global-state` refuses a
   top-level `let` or `var`). `export const WORDS: readonly string[]`.
@@ -189,12 +199,17 @@ Spec v2 parts 1.1 and 6.1, standard v3 §8.
   plugins must also rebuild from source to the same bytes. `bin/validate`
   checks the listing, the name section, the imports and the sizes.
 <!-- example-only -->
-- **In the example.** `src/wasm/score/` is `no_std`, has no dependencies
-  and no `unsafe` code, and passes scalars only (rustc 1.100.0,
-  `wasm32-unknown-unknown`). `main.ts` loads the module and hands it to the
-  pure `src/driver/score.ts`, which calls its `score` export through
-  `module.call`. `bin/new <name> --no-wasm` removes
-  `src/wasm/score/`, `dist/wasm/`, `score.ts`, its test and `rust` in
-  `.tehas/tehas.toml`.
+- **In this repository.** `src/wasm/playground/` is `no_std`, has no
+  dependencies and passes scalars only (rustc 1.100.0,
+  `wasm32-unknown-unknown`); its one `unsafe` read walks the arena the
+  host copied in. `main.ts` loads it and calls `crc32_of` through
+  `module.call` to checksum the row table. The corpus under `dist/wasm`
+  comes from `scripts/make-corpus.mjs`: wat fixtures, byte splices, and
+  NetWasm components via `scripts/netwasm/build-component.mjs` (cached
+  under `build/netwasm-cache`). The wasm section of `bin/validate` is a
+  documented fork of the template's: the template refuses every module
+  the driver does not load, which is right for a plugin and wrong for a
+  refusal corpus — here the driver loads only `playground`, and
+  `tests/corpus.test.ts` holds the corpus laws instead.
 <!-- /example-only -->
 <!-- /part: wasm -->

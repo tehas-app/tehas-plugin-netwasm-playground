@@ -1,29 +1,28 @@
-# tehas-plugin-example
+# netwasm-playground
 
 ```
-Use this template on GitHub, and clone the new repository.
-bin/new <name>
+bin/build   # builds dist/, the corpus included
 bin/validate
 ```
 
 <!-- example-only -->
-The example plugin: a hello world for both ends of a
-[tehas](https://github.com/tehas-app/tehas-factory) plugin, and the
-template new plugins start from. Its driver greets the signed-in user and
-its view shows the greeting, with one status line for each hop of the round
-trip. That makes it the connectivity check for a new factory or a new spec
-revision: open the Hello view, and the first line that is not `ok` is where
-the chain breaks.
+The NetWasm Playground: a complex-wasm testbench for the plugin wasm
+audit, for [tehas](https://github.com/tehas-app/tehas-factory) plugins.
+Its corpus under `dist/wasm` holds accepted pure-compute modules and
+refusal shapes (bad imports, shared memory, no name section, malformed
+sections, an oversized import list, an over-deep type tree, a `.cwasm`
+for H5), plus real WASI components compiled from C# by the pinned
+NetWasm.Playground v0.2.5 toolchain. The driver answers `modules`,
+`info <name>` and `explain <name>`; the inspector dock lists the corpus
+and parses the small fixtures' bytes in browser JS — parse only, never
+evaluated. Nothing is faked: every pin and fact is measured by
+`scripts/make-corpus.mjs`, and a fixture whose behaviour disagrees with
+its rule row in `src/driver/corpus.ts` fails `tests/corpus.test.ts`.
 
-**Draft.** It follows plugin spec v2, revision 14 (the operator; the
-floating file `2026-11-25-plugins-operator-floating.md` for ordinary
-plugins), so the manifest says `2.0.0-r14`; its host API is the generated
-`src/tehas.d.ts` of tehas v2.1.0-beta.3, which froze the 2.1 plugin API; and
-tehas-standard v3 (tehas-app/tehas-standard, `v3/plugins.md` and
-`v3/coding.md`), which nothing in tehas runs yet. It is the template
-repository the standard names: each spec revision it follows gets a tag,
-and `tehas plugin new` (tehas-factory#3320) copies it at that tag. A 1.x
-plugin ports by diffing against it: see `docs/porting.md`.
+It follows plugin spec v2, revision 14 (the operator), so the manifest
+says `2.0.0-r14`; its host API is the generated `src/tehas.d.ts` of
+tehas v2.1.0-beta.3. It started from the tehas example plugin template;
+the ported parts and the upstream commit are named in `NOTICE`.
 <!-- /example-only -->
 
 **Not installable yet.** A plugin made from this template says
@@ -44,16 +43,14 @@ one test set. This one has:
 
 | Part | Files | Grant |
 | --- | --- | --- |
-| The hello view and its round trip, with the press `hello` | `src/view/index.html`, `hello.ts`, `hello.model.ts`, `hello.render.tsx`, `source.ts`; `src/driver/hello.ts`, `identity.ts` | `view:hello` |
-| A timed run, the "nota del die" | `src/driver/nota.ts`, at `clock:daily@06:00`, kept in `/state` | `clock:daily@06:00`, `keep` |
-| The notes view | `src/view/notes.html`, `notes.ts`, `notes.model.ts`, `notes.render.tsx` | `view:notes` |
-| A skill on using the parts | `skills/example/SKILL.md` | `skill:example` |
-| A skill on making a plugin | `skills/make-a-plugin/SKILL.md` | `skill:make-a-plugin` |
+| The inspector dock, with the press `inspect` | `src/view/index.html`, `inspector.ts`, `inspector.model.ts`, `inspector.render.tsx`, `source.ts`; `src/driver/inspect.ts`, `audit.ts`, `corpus.ts`, `identity.ts` | `view:inspector`, `action:inspect`, `keep`, `viewer:login` |
+| A skill on auditing the corpus | `skills/audit/SKILL.md` | `skill:audit` |
+| The corpus: accepted modules, refusal shapes, NetWasm components | `src/wasm/` (Rust crate, WAT sources, C# programs), `scripts/make-corpus.mjs`, `scripts/netwasm/`, `dist/wasm/` | none; listed under `wasm` | <!-- part: wasm -->
+
 | A WebAssembly module that scores each note (optional) | `src/wasm/score/` (Rust), `src/driver/score.ts`, `dist/wasm/score.wasm` | none; listed under `wasm` | <!-- part: wasm -->
 
 To remove a part, delete its files, its entry in `tehas-plugin.json` (`views`,
 `actions`, `skills` or `wasm`), its grant in `asks`, and its tests.
-`bin/new <name> --no-wasm` removes the WebAssembly part for you. <!-- part: wasm -->
 To add a part, copy the nearest one. `bin/validate` refuses a grant no part uses and a host call no
 grant covers.
 
@@ -117,36 +114,23 @@ Enterprise Cloud), the job warns, and the plugin is tested by sideloading
 (§3b), marked not verified.
 
 <!-- example-only -->
-## Open points against spec v2
+The NetWasm Playground: a complex-wasm testbench for the plugin wasm
+audit, for [tehas](https://github.com/tehas-app/tehas-factory) plugins.
+Its corpus under `dist/wasm` holds accepted pure-compute modules and
+refusal shapes (bad imports, shared memory, no name section, malformed
+sections, an oversized import list, an over-deep type tree, a `.cwasm`
+for H5), plus real WASI components compiled from C# by the pinned
+NetWasm.Playground v0.2.5 toolchain. The driver answers `modules`,
+`info <name>` and `explain <name>`; the inspector dock lists the corpus
+and parses the small fixtures' bytes in browser JS — parse only, never
+evaluated. Nothing is faked: every pin and fact is measured by
+`scripts/make-corpus.mjs`, and a fixture whose behaviour disagrees with
+its rule row in `src/driver/corpus.ts` fails `tests/corpus.test.ts`.
 
-The channel's messages (`port`, `ready`, `output`, `press`, `answer`,
-`error`), `ctx.trigger` (`clock`, `press`, `once`), the manifest's fields
-and `spec`, the kit's paths and tokens, host-issued nonces and the limits
-are rev 5's (tehas-factory#3334); the `port` handshake and `viewer:login`
-are rev 6's (tehas-factory#3350). Revisions 7 to 14 change nothing in them
-for an ordinary plugin; the simulator holds every view's frame to
-`connect-src 'none'`, as rev 7 made it. Rev 10 adds floating surfaces
-(`every:`, `clock:`, `live:`, `frame`), and tehas now requires the skill
-frontmatter it added. Each host message may gain fields: the host now sends
-a `context` message before `output`, and an output's `run` is null until the
-plugin has run once.
-
-`viewer:login` is admin-only at 2.1.0-beta.3: turning the plugin on never
-gives it, and only an admin grants it, by hand. The example works without
-it: a press's ctx has no viewer, so the identity hop shows "not available"
-until an admin grants it.
-
-What is still open:
-
-- **A press's action.** The ctx has no `action` or `args` member, so the
-  driver cannot tell which action was pressed. This plugin has one action,
-  so every press is that one; a plugin with two cannot be written yet.
-- **`output.files`' keys** are the file's name relative to the run's out
-  folder (`hello.json`), as the output schema says; the driver writes
-  `/out/hello.json`.
-- **`island()`.** The gate serves it at `_kit/island.js`, but the simulator
-  has no kit to serve, so the views still define their own elements
-  (`src/view/element.ts`).
+It follows plugin spec v2, revision 14 (the operator), so the manifest
+says `2.0.0-r14`; its host API is the generated `src/tehas.d.ts` of
+tehas v2.1.0-beta.3. It started from the tehas example plugin template;
+the ported parts and the upstream commit are named in `NOTICE`.
 <!-- /example-only -->
 
 ## Licence

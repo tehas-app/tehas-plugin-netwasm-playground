@@ -8,8 +8,8 @@ import { test } from "node:test";
 import { root } from "../sim/root.ts";
 import { launch } from "./browser.ts";
 
-test("hello.css parses and defines each token for light and dark", async () => {
-  const css = await fs.readFile(path.join(root, "dist", "view", "hello.css"), "utf8");
+test("inspector.css parses and defines each token for light and dark", async () => {
+  const css = await fs.readFile(path.join(root, "dist", "view", "inspector.css"), "utf8");
   const browser = await launch();
   try {
     const page = await browser.newPage();

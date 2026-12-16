@@ -1,6 +1,7 @@
-// The driver: the greeting's shape, the login passed through, each failure
-// of the login hop answering a clear reason, not a crash, and the timed
-// run's notes.
+// The driver: the corpus report's shape, the login recorded for a press,
+// each failure of the identity hop answering a clear reason and not a
+// crash, the checksum through the manifest's own compute module, and the
+// ctx rules of `run`.
 //
 // They run in Node on the stub (sim/stub/tehas.ts), whose shapes are the
 // generated types'. `tehas plugin test` and tehas's fakes do not run in the
@@ -11,211 +12,100 @@
 // test()/assert API in place of node:test.
 
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { beforeEach, test } from "node:test";
-import { answer, type Greeting, lookUp, UNAVAILABLE } from "#dist/driver/hello.js";
 import { run } from "#dist/driver/main.js";
-import { KEEP, keep, type Nota, nota, parseNotes, WORDS } from "#dist/driver/nota.js";
+import { lookUp, UNAVAILABLE } from "#dist/driver/identity.js";
 import { random } from "../sim/stub/random.ts";
 import { stand } from "../sim/stub/state.ts";
+import { corpusFacts } from "#dist/driver/corpus.data.js";
 import { go, tagged } from "./ctx.ts";
 
-const NOW = new Date("2000-03-04T05:06:07.000Z");
 const text = (path: string) => new TextDecoder().decode(stand.files.get(path));
-const names = (entries: { path: string }[]) => entries.map((e) => e.path);
 
 beforeEach(() => stand.reset());
 
-test("a greeting has a message, a time and the login hop, nothing else", () => {
-  const g = answer({ state: "ok", login: "test-user-7f3a" }, NOW);
-  assert.deepEqual(Object.keys(g).sort(), ["at", "login", "message"]);
-  assert.equal(g.at, "2000-03-04T05:06:07.000Z");
-});
-
-test("the login passes through to the message", () => {
-  const g = answer(
-    lookUp(() => "test-user-7f3a"),
-    NOW,
-  );
-  assert.equal(g.message, "Hello, test-user-7f3a");
-  assert.deepEqual(g.login, { state: "ok", login: "test-user-7f3a" });
-});
-
-test("with no identity surface the login hop is unavailable and the greeting is plain", () => {
-  const g = answer(lookUp(undefined), NOW);
-  assert.equal(g.message, "Hello, world");
-  assert.deepEqual(g.login, { state: "unavailable", why: UNAVAILABLE });
+test("the login hop answers a clear reason, never a crash", () => {
+  assert.deepEqual(lookUp(undefined), { state: "unavailable", why: UNAVAILABLE });
   assert.match(UNAVAILABLE, /^not available: needs the grant viewer:login/);
-});
-
-test("no identity: tehas knowing no signed-in user is a failed hop with its reason", () => {
-  const g = answer(
-    lookUp(() => null),
-    NOW,
-  );
-  assert.equal(g.message, "Hello, world");
-  assert.deepEqual(g.login, { state: "failed", why: "tehas knows no signed-in user" });
-});
-
-test("tehas unreachable is a failed hop with its reason, not a crash", () => {
-  const g = answer(
+  assert.deepEqual(lookUp(() => null), { state: "failed", why: "tehas knows no signed-in user" });
+  assert.deepEqual(lookUp(() => "<b>test-user</b>"), { state: "failed", why: "tehas answered something that is not a login" });
+  assert.deepEqual(
     lookUp(() => {
       throw new Error("test-error: connection refused");
     }),
-    NOW,
+    { state: "failed", why: "tehas did not answer: test-error: connection refused" },
   );
-  assert.equal(g.message, "Hello, world");
-  assert.deepEqual(g.login, { state: "failed", why: "tehas did not answer: test-error: connection refused" });
+  assert.deepEqual(lookUp(() => "test-user-7f3a"), { state: "ok", login: "test-user-7f3a" });
 });
 
-test("an answer that is not a login is refused, not shown", () => {
-  const g = answer(
-    lookUp(() => "<b>test-user</b>"),
-    NOW,
-  );
-  assert.equal(g.message, "Hello, world");
-  assert.deepEqual(g.login, { state: "failed", why: "tehas answered something that is not a login" });
+test("a run by hand writes the corpus report to /out/corpus.json and logs one line", () => {
+  const answer = go({ trigger: "once" }) as { rows: number; totalBytes: number };
+  const report = JSON.parse(text("/out/corpus.json")) as { spec: string; rows: { entry: string }[]; embeds: unknown[] };
+  assert.equal(report.spec, "2.0.0-r14");
+  assert.equal(report.rows.length, answer.rows);
+  assert.equal(report.rows.length, corpusFacts.length, "the whole corpus is listed");
+  assert.ok(report.totalBytes > 0 && report.totalBytes <= 24 * 1048576);
+  assert.equal(stand.logs.length, 1);
+  assert.match(stand.logs[0] ?? "", /^modules: wrote \/out\/corpus\.json/);
 });
 
-test("a run writes the greeting to /out/hello.json and logs one line", () => {
-  const g = go({ trigger: "once" }) as Greeting;
-  assert.deepEqual(JSON.parse(text("/out/hello.json")), g);
-  assert.equal(g.message, "Hello, world");
-  assert.deepEqual(stand.logs, ["hello: wrote /out/hello.json (login: unavailable)"]);
+test("the same run stamps /state/last-inspect.json with a checksum through wasm", () => {
+  go({ trigger: "once" });
+  const stamp = JSON.parse(text("/state/last-inspect.json")) as { at: string; trigger: string; who: string; rows: number; checksum: number };
+  assert.equal(stamp.trigger, "once");
+  assert.equal(stamp.who, "host run");
+  assert.equal(stamp.rows, corpusFacts.length);
+  assert.ok(Number.isInteger(stamp.checksum) && stamp.checksum >= 0 && stamp.checksum <= 0xffffffff, "a CRC-32");
+  assert.match(stamp.at, /^\d{4}-\d{2}-\d{2}T/);
 });
 
 test("a refused write fails the run with a clear error", () => {
   stand.refuseWrites = "test-error: disk quota";
-  assert.throws(() => go({ trigger: "once" }), { message: "could not write /out/hello.json: unavailable: test-error: disk quota" });
+  assert.throws(() => go({ trigger: "once" }), { message: /could not write \/out\/corpus\.json: unavailable: test-error: disk quota/ });
 });
 
-test("a nota is Interlingua words, with a day, a title and a text", () => {
-  const r = random(1);
-  const n = nota("2000-03-04", () => r.next() / 2 ** 32);
-  assert.deepEqual(Object.keys(n).sort(), ["day", "id", "text", "title"]);
-  assert.equal(n.day, "2000-03-04");
-  assert.match(n.id, /^nota-[0-9a-f]{6}$/);
-  for (const w of `${n.title} ${n.text}`.toLowerCase().replace(/\./g, "").split(" ")) assert.ok(WORDS.includes(w), w);
+test("a clock run does nothing: this plugin asks no clock", () => {
+  const clock = { word: "every:5m", due: "2000-03-04T04:00:00.000Z", local: "2000-03-04T06:00", zone: "UTC", missed: 1 };
+  const answer = go({ trigger: "clock", clock }) as { ok: string };
+  assert.match(answer.ok, /no scheduled work/);
+  assert.equal([...stand.files.keys()].filter((p) => p.startsWith("/out/")).length, 0, "a clock run writes no output");
 });
 
-test("the timed run keeps the newest notes in /state and writes them to /out", () => {
-  for (let i = 0; i < KEEP + 2; i++) go({ trigger: "clock" });
-  const kept = JSON.parse(text("/state/notes.json")) as Nota[];
-  assert.equal(kept.length, KEEP);
-  assert.deepEqual(JSON.parse(text("/out/notes.json")), kept);
-  assert.ok(!stand.files.has("/out/hello.json"), "a clock run writes no greeting");
+test("a press answers the corpus read aloud and keeps only who-and-when", () => {
+  const answer = go({ trigger: "press", viewer: { login: "test-user-7f3a" } }) as { kind: string; rows: { entry: string; agrees: boolean }[] };
+  assert.equal(answer.kind, "inspect");
+  assert.equal(answer.rows.length, corpusFacts.length);
+  assert.ok(answer.rows.every((r) => r.agrees), "every row's verdict agrees with its rule");
+  const stamp = JSON.parse(text("/state/last-inspect.json")) as { trigger: string; who: string };
+  assert.equal(stamp.trigger, "press");
+  assert.equal(stamp.who, "test-user-7f3a");
+  assert.equal([...stand.files.keys()].filter((p) => p.startsWith("/out/")).length, 0, "a press's result is never the shared output");
 });
 
-test("a clock run's note takes the host's local day from ctx.clock.local, and missed dues add one note (floating 1.6, law 2)", () => {
-  const clock = { word: "clock:daily@06:00", due: "2000-03-04T04:00:00.000Z", local: "2000-03-04T06:00", zone: "Europe/Helsinki", missed: 2 };
-  const notes = go({ trigger: "clock", clock }) as Nota[];
-  assert.equal(notes.length, 1);
-  assert.equal(notes[0]?.day, "2000-03-04");
+test("a press with no viewer keeps the honest reason in the state", () => {
+  go({ trigger: "press" });
+  const stamp = JSON.parse(text("/state/last-inspect.json")) as { who: string };
+  assert.equal(stamp.who, UNAVAILABLE);
 });
 
-test("a clock run due before midnight UTC but after it locally is dated the local day", () => {
-  const clock = { word: "clock:daily@01:00", due: "2000-03-03T23:00:00.000Z", local: "2000-03-04T01:00", zone: "Europe/Helsinki", missed: 1 };
-  const notes = go({ trigger: "clock", clock }) as Nota[];
-  assert.equal(notes[0]?.day, "2000-03-04");
-});
-
-/** `due` as the wall time of `zone`, YYYY-MM-DDTHH:MM, read with the tz data of Node, not the stub's. */
-const wallTime = (due: string, zone: string) =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    .format(new Date(due))
-    .replace(" ", "T");
-
-test("the stub's clock run gets a ctx.clock of test data, every field as core computes it (floating 1.6)", async () => {
-  const { clockContext } = await import("../sim/stub/clock.ts");
-  assert.equal(clockContext(["keep"], random(1)), undefined, "no schedule word, no ctx.clock");
-  const zones = new Set<string>();
-  for (let seed = 1; seed <= 30; seed++) {
-    const c = clockContext(["keep", "clock:mon-fri@06:00,18:30"], random(seed));
-    assert.ok(c);
-    assert.deepEqual(Object.keys(c).sort(), ["due", "local", "missed", "word", "zone"]);
-    assert.equal(c.word, "clock:mon-fri@06:00,18:30");
-    assert.match(c.due, /^2000-\d\d-\d\dT\d\d:\d\d:00\.000Z$/, "a due in the year 2000 is plainly test data");
-    assert.match(c.local, /^2000-\d\d-\d\dT(06:00|18:30)$/);
-    assert.ok([1, 2, 3, 4, 5].includes(new Date(`${c.local.slice(0, 10)}T00:00Z`).getUTCDay()), `${c.local} is a weekday`);
-    assert.equal(c.local, wallTime(c.due, c.zone));
-    assert.ok(Number.isInteger(c.missed) && c.missed >= 1 && c.missed <= 3);
-    zones.add(c.zone);
-  }
-  assert.ok(zones.size > 1, "the zone varies, so a driver can't take local for due");
-  const e = clockContext(["every:5m"], random(2));
-  assert.equal(e?.word, "every:5m");
-  assert.equal(e?.local, wallTime(e?.due ?? "", e?.zone ?? ""));
-});
-
-/** A Random whose next() answers `nexts` in turn, then 0; time() is in the year 2000. */
-const scripted = (...nexts: number[]) => {
-  const r = random(1);
-  return { ...r, next: () => nexts.shift() ?? 0 };
-};
-
-test("the stub's clock follows summer time as core does: a skipped time runs at the gap's end, a repeated one the first time (floating 1.6)", async () => {
-  const { clockContext } = await import("../sim/stub/clock.ts");
-  // next() picks: the zone (2, America/New_York), the day, the week, the time, missed.
-  // Week 12's Sunday is 2000-04-02, when 02:00 to 03:00 is skipped.
-  const skipped = clockContext(["clock:sun@02:30"], scripted(2, 0, 12, 0, 0));
-  assert.equal(skipped?.zone, "America/New_York");
-  assert.equal(skipped?.local, "2000-04-02T03:00");
-  assert.equal(skipped?.due, "2000-04-02T07:00:00.000Z");
-  // Week 42's Sunday is 2000-10-29, when 01:00 to 02:00 comes twice.
-  const repeated = clockContext(["clock:sun@01:30"], scripted(2, 0, 42, 0, 0));
-  assert.equal(repeated?.local, "2000-10-29T01:30");
-  assert.equal(repeated?.due, "2000-10-29T05:30:00.000Z");
-});
-
-test("broken kept notes start over instead of failing the run", () => {
-  assert.deepEqual(parseNotes("{"), []);
-  assert.deepEqual(parseNotes('[{"id": 1}]'), []);
-  assert.equal(keep([], nota("2000-03-04", Math.random)).length, 1);
-});
-
-test("a press answers with the viewer's login and writes nothing", () => {
-  const g = go({ trigger: "press", viewer: { login: "test-user-7f3a" } }) as Greeting;
-  assert.equal(g.message, "Hello, test-user-7f3a");
-  assert.equal(stand.files.size, 0, "a press's result is never the shared output");
-  assert.deepEqual(stand.logs, ["hello: answered a press (login: ok)"]);
-});
-
-test("a press with no viewer in ctx answers the plain greeting, the hop unavailable", () => {
-  const g = go({ trigger: "press" }) as Greeting;
-  assert.equal(g.message, "Hello, world");
-  assert.equal(g.login.state, "unavailable");
+test("state needs keep: without the grant the press run fails plainly", () => {
+  stand.asks = ["view:inspector", "action:inspect", "viewer:login"];
+  assert.throws(() => go({ trigger: "press", viewer: { login: "test-user" } }), tagged("not-granted"));
 });
 
 test("run takes the ctx as JSON text and answers JSON text, and a ctx that is no object with a trigger fails the run", () => {
   const out = run('{"trigger":"press"}');
   assert.equal(typeof out, "string");
-  assert.equal((JSON.parse(out) as Greeting).message, "Hello, world");
+  assert.equal((JSON.parse(out) as { kind: string }).kind, "inspect");
   assert.throws(() => run("{"), SyntaxError);
   assert.throws(() => run("[]"), { message: "ctx is no JSON object" });
   assert.throws(() => run("null"), { message: "ctx is no JSON object" });
   assert.throws(() => run("{}"), { message: "ctx has no trigger" });
 });
 
-test("a trigger the driver does not know reads as unknown, and a member it does not know is ignored", () => {
-  const g = go({ trigger: "test-future", head: "0".repeat(40), extra: { test: 1 } }) as Greeting;
-  assert.equal(g.message, "Hello, world");
-  assert.ok(stand.files.has("/out/hello.json"), "the plain greeting is written, as for a run by hand");
-});
-
-test("a failed host call is told apart by its payload's tag, never its message", () => {
-  stand.refuseWrites = "test-error: any words at all";
-  assert.throws(() => go({ trigger: "once" }), { message: "could not write /out/hello.json: unavailable: test-error: any words at all" });
-  stand.reset();
-  // A missing kept file is no file yet; any other failure of the read is the run's.
-  stand.asks = ["keep"];
-  go({ trigger: "clock" });
-  assert.ok(stand.files.has("/state/notes.json"));
-  stand.asks = [];
-  assert.throws(() => go({ trigger: "clock" }), tagged("not-granted"));
-});
-test("a run by hand writes the plain greeting", () => {
-  go({ trigger: "once" });
-  assert.equal((JSON.parse(text("/out/hello.json")) as Greeting).message, "Hello, world");
+test("a trigger the driver does not know reads as a run by hand, and a member it does not know is ignored", () => {
+  go({ trigger: "test-future", head: "0".repeat(40), extra: { test: 1 } });
+  assert.ok(stand.files.has("/out/corpus.json"), "the report is written, as for a run by hand");
 });
 
 test("a feed input is read-only at /feed/<name>.json, and only with its grant", async () => {

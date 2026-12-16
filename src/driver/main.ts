@@ -1,30 +1,31 @@
 // The driver's entry, and its one shell module: every host call is made
 // here, and the other modules stay pure. `run` takes the ctx as a JSON
-// string and answers a JSON string, synchronously. One run does one part's
-// work, by ctx.trigger:
+// string and answers a JSON string, synchronously. One run does one verb,
+// by ctx.trigger:
 //
-// - "clock" (the grant clock:daily@06:00): adds a "nota del die" to the kept
-//   notes in /state/notes.json (the grant keep) and writes them to
-//   /out/notes.json for the notes view. Its day is the host's local day of
-//   ctx.clock.local, so missed dues still give one note, of the day the run
-//   was due;
-// - "press": answers the pressing view with a greeting for ctx.viewer, and
-//   writes nothing, since a press's result is never the shared output. The
-//   ctx does not say which action was pressed, and this plugin has one;
-// - "once", or a trigger this driver does not know: writes the plain
-//   greeting to /out/hello.json. Writing to /out needs no grant.
+// - "once" (and any trigger this driver does not know): `modules` — it
+//   writes /out/corpus.json for the inspector view (the measured facts, the
+//   audit verdicts, the rule table, and the small fixtures' bytes as base64
+//   for the view's in-browser parser) and stamps /state/last-inspect.json
+//   with a CRC-32 the wasm computes (the grant keep);
+// - "press": `explain` read aloud — the answer for the pressing view: every
+//   row's verdict with the spec rule named. A press's result is the shared
+//   output's twin, never the output itself, so a press writes nothing but
+//   the who-and-when of the inspection in /state/last-inspect.json, and it
+//   records the viewer's login there (the grant viewer:login, which an
+//   admin gives by hand; with no grant the state says so honestly);
+// - "clock": this plugin asks no clock, so a clock run answers that it did
+//   nothing. An answer is never an error: the host retried what failed.
 //
 // A failed host call throws an Error whose `payload` is {tag, val}; the tag
 // is what a driver tells failures apart by, never the message.
 import { fs, log, wasm } from "tehas";
-import { answer, type Greeting, lookUp } from "./hello.js";
-import { type Ctx, parseCtx, viewerLogin } from "./identity.js";
-import { keep, type Nota, nota, parseNotes } from "./nota.js";
-import { scoreCall, scoreOf } from "./score.js"; // part: wasm
+import { type Ctx, parseCtx, viewerLogin, who } from "./identity.js";
+import { explainAll, embeds, modules } from "./inspect.js";
+import { corpusFacts } from "./corpus.data.js";
 
-const HELLO = "/out/hello.json";
-const NOTES_OUT = "/out/notes.json";
-const NOTES_KEPT = "/state/notes.json";
+const CORPUS_OUT = "/out/corpus.json";
+const INSPECT_STATE = "/state/last-inspect.json";
 
 /** The tag of a host error, or null for any other throw. */
 const tagOf = (e: unknown): string | null => {
@@ -48,43 +49,76 @@ function write(path: string, v: unknown): void {
   }
 }
 
-/** A file's text, or null when there is no such file. Any other failure is the run's. */
-function read(path: string): string | null {
+/** The CRC-32 of `bytes`, computed inside the manifest's own compute module. */
+function crcOf(bytes: Uint8Array): number {
   try {
-    return new TextDecoder().decode(fs.read(path));
+    const mod = wasm.load("playground");
+    const OFFSET = 4096; // inside the module's 64 KiB arena, clear of anything else
+    mod.copyIn(OFFSET, bytes);
+    return mod.call("crc32_of", new Float64Array([OFFSET, bytes.length]))[0] >>> 0;
   } catch (e) {
-    if (tagOf(e) === "missing") return null;
-    throw e;
+    throw new Error(`could not checksum through wasm: ${reason(e)}`);
   }
 }
 
-export function hello(ctx: Ctx): Greeting {
-  const greeting = answer(lookUp(viewerLogin(ctx)), new Date());
-  if (ctx.trigger === "press") {
-    log.log(`hello: answered a press (login: ${greeting.login.state})`);
-    return greeting;
-  }
-  write(HELLO, greeting);
-  log.log(`hello: wrote ${HELLO} (login: ${greeting.login.state})`);
-  return greeting;
+interface LastInspect {
+  at: string;
+  trigger: string;
+  /** The signed-in login for a press, or why there is none. */
+  who: string;
+  rows: number;
+  corpusBytes: number;
+  /** CRC-32 of the row table, through the manifest's compute module. */
+  checksum: number;
 }
 
-export function notaDelDie(ctx: Ctx): Nota[] {
-  const n = nota(ctx.clock ? ctx.clock.local.slice(0, 10) : new Date().toISOString().slice(0, 10), Math.random);
-  n.score = scoreOf(n.text, scoreCall(wasm.load("score"))); // part: wasm
-  const notes = keep(parseNotes(read(NOTES_KEPT)), n);
-  write(NOTES_KEPT, notes);
-  write(NOTES_OUT, notes);
-  log.log(`nota: wrote ${NOTES_OUT} (${notes.length} notes)`);
-  return notes;
+function stamp(trigger: string, who: string): LastInspect {
+  const report = modules();
+  const table = JSON.stringify(report.rows.map((r) => `${r.entry}:${r.sha256}:${r.verdict}`));
+  return {
+    at: new Date().toISOString(),
+    trigger,
+    who,
+    rows: report.rows.length,
+    corpusBytes: report.totalBytes,
+    checksum: crcOf(new TextEncoder().encode(table)),
+  };
+}
+
+/** Who the run answers to: the viewer's login, or why there is none. */
+function whoOf(ctx: Ctx): string {
+  return who(viewerLogin(ctx));
+}
+
+export function modulesRun(ctx: Ctx): unknown {
+  const report = { ...modules(), embeds: embeds(), checksumOf: stamp("once", "host run") };
+  write(CORPUS_OUT, report);
+  write(INSPECT_STATE, stamp("once", "host run"));
+  log.log(`modules: wrote ${CORPUS_OUT} (${report.rows.length} rows, ${report.totalBytes} bytes of corpus)`);
+  void ctx;
+  return { rows: report.rows.length, totalBytes: report.totalBytes };
+}
+
+export function inspectRun(ctx: Ctx): unknown {
+  // A press writes nothing to /out: its result is the answer. The kept
+  // state records the inspection and who it was for.
+  const who = whoOf(ctx);
+  write(INSPECT_STATE, stamp("press", who));
+  const rows = explainAll();
+  log.log(`inspect: answered a press (${rows.length} rows, login: ${who})`);
+  return { kind: "inspect", for: who, rows };
 }
 
 /** The ctx's work for its trigger: the answer, as data. */
-export function work(ctx: Ctx): Greeting | Nota[] {
-  return ctx.trigger === "clock" ? notaDelDie(ctx) : hello(ctx);
+export function work(ctx: Ctx): unknown {
+  if (ctx.trigger === "press") return inspectRun(ctx);
+  if (ctx.trigger === "clock") return { ok: "no scheduled work: this plugin asks no clock" };
+  return modulesRun(ctx);
 }
 
 /** Runs once: the ctx in as JSON text, the answer out as JSON text. */
 export function run(ctx: string): string {
   return JSON.stringify(work(parseCtx(ctx)));
 }
+
+void corpusFacts; // the generated table is read through inspect.ts; this names the dependency

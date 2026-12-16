@@ -14,7 +14,7 @@ import { after, before, test } from "node:test";
 import type { Plan } from "../sim/gate.ts";
 import { root } from "../sim/root.ts";
 import { load, play, SCENARIOS } from "../sim/scenario.ts";
-import { type Browser, hopLines, launch } from "./browser.ts";
+import { type Browser, launch } from "./browser.ts";
 
 let browser: Browser;
 before(async () => {
@@ -22,12 +22,13 @@ before(async () => {
 });
 after(() => browser.close());
 
-type Greeting = { message: string; at: string; login: { login?: string; why?: string } };
-/** The press's answer and the notes a plan holds. */
-function parts(plan: Plan): { answer: Greeting | null; notes: string } {
-  const answer = plan.answer && "result" in plan.answer ? (plan.answer.result as Greeting) : null;
-  const notes = "files" in plan.output ? (plan.output.files["notes.json"] ?? "") : "";
-  return { answer, notes };
+type InspectAnswer = { kind: string; for: string; rows: unknown[] };
+type Report = { spec: string; rows: unknown[]; checksumOf: { at: string } };
+/** The press's answer and the corpus report a plan holds. */
+function parts(plan: Plan): { answer: InspectAnswer | null; report: Report | null } {
+  const answer = plan.answer && "result" in plan.answer ? (plan.answer.result as InspectAnswer) : null;
+  const text = "files" in plan.output ? plan.output.files["corpus.json"] : undefined;
+  return { answer, report: text === undefined ? null : (JSON.parse(text) as Report) };
 }
 
 /** Starts bin/sim on a free port and gives its address and a stop. */
@@ -82,8 +83,8 @@ for (const name of SCENARIOS) {
 test("two plays give different values", async () => {
   const a = parts(await play(load("ok")));
   const b = parts(await play(load("ok")));
-  assert.notEqual(a.answer?.login.login, b.answer?.login.login);
-  assert.notEqual(a.notes, b.notes);
+  assert.notEqual(a.answer?.for, b.answer?.for, "the login the answer is for comes from the stub's randomness");
+  assert.notEqual(a.report?.checksumOf.at, b.report?.checksumOf.at, "and the stamp's time follows the stub's clock");
 });
 
 test("the same seed gives the same values", async () => {

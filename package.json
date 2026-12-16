@@ -2,7 +2,7 @@
   "name": "tehas-plugin-example",
   "version": "0.0.0",
   "private": true,
-  "description": "The example plugin for tehas plugin spec v2: a hello world for the driver and the view. The build and test tools only; nothing here is deployed.",
+  "description": "NetWasm Playground: a complex-wasm corpus testbench for the tehas plugin wasm audit (spec v2 1.1, H5). The build and test tools only; nothing here is deployed.",
   "type": "module",
   "engines": {
     "node": ">=22.12"

@@ -1,54 +1,110 @@
 {
-  "plugin": 2,
-  "spec": "2.0.0-r14",
-  "name": "example",
-  "label": "Example",
-  "runtime": "starlingmonkey",
-  "timeout": 60,
-  "asks": [
-    "view:hello",
-    "view:notes",
-    "clock:daily@06:00",
-    "keep",
-    "skill:example",
-    "skill:make-a-plugin",
-    "action:hello",
-    "viewer:login"
-  ],
-  "driver": "dist/driver/main.js",
-  "actions": {
-    "hello": {
-      "label": "Say hello",
-      "args": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    }
+ "plugin": 2,
+ "spec": "2.0.0-r14",
+ "name": "netwasm-playground",
+ "label": "NetWasm Playground",
+ "runtime": "starlingmonkey",
+ "timeout": 60,
+ "asks": [
+  "view:inspector",
+  "keep",
+  "viewer:login",
+  "skill:audit",
+  "action:inspect"
+ ],
+ "driver": "dist/driver/main.js",
+ "actions": {
+  "inspect": {
+   "label": "Rebuild the corpus report",
+   "args": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  }
+ },
+ "views": [
+  {
+   "id": "inspector",
+   "entry": "dist/view/index.html",
+   "open": "dock"
+  }
+ ],
+ "skills": [
+  "skills/audit/SKILL.md"
+ ],
+ "wasm": {
+  "playground": {
+   "path": "dist/wasm/playground.wasm",
+   "source": "src/wasm/playground/",
+   "recipe": "bin/build: cargo build --locked --offline --release --target wasm32-unknown-unknown, rustc 1.100.0 (src/wasm/playground/rust-toolchain.toml)"
   },
-  "views": [
-    {
-      "id": "hello",
-      "entry": "dist/view/index.html",
-      "open": "dock"
-    },
-    {
-      "id": "notes",
-      "entry": "dist/view/notes.html",
-      "open": "page"
-    }
-  ],
-  "skills": [
-    "skills/example/SKILL.md",
-    "skills/make-a-plugin/SKILL.md"
-  ],
-  "wasm": {
-    "score": {
-      "path": "dist/wasm/score.wasm",
-      "source": "src/wasm/score/",
-      "recipe": "bin/build: cargo build --locked --release --target wasm32-unknown-unknown, rustc 1.100.0 (src/wasm/score/rust-toolchain.toml)"
-    }
+  "abort-only": {
+   "path": "dist/wasm/abort-only.wasm",
+   "source": "src/wasm/abort-only/",
+   "recipe": "scripts/make-corpus.mjs: wat2wasm --debug-names src/wasm/abort-only/abort-only.wat (wabt 1.0.36)"
   },
-  "vendor": {},
-  "solid": "2.0.3"
+  "wasi-not-null": {
+   "path": "dist/wasm/wasi-not-null.wasm",
+   "source": "src/wasm/wasi-not-null/",
+   "recipe": "scripts/make-corpus.mjs: wat2wasm --debug-names src/wasm/wasi-not-null/wasi-not-null.wat (wabt 1.0.36)"
+  },
+  "shared-memory": {
+   "path": "dist/wasm/shared-memory.wasm",
+   "source": "src/wasm/shared-memory/",
+   "recipe": "scripts/make-corpus.mjs: wat2wasm --enable-threads src/wasm/shared-memory/shared-memory.wat (wabt 1.0.36)"
+  },
+  "stripped-name": {
+   "path": "dist/wasm/stripped-name.wasm",
+   "source": "src/wasm/stripped-name/",
+   "recipe": "scripts/make-corpus.mjs: wat2wasm src/wasm/stripped-name/stripped-name.wat, no --debug-names: the name section stays out (wabt 1.0.36)"
+  },
+  "bad-custom-section": {
+   "path": "dist/wasm/bad-custom-section.wasm",
+   "source": "src/wasm/bad-custom-section/",
+   "recipe": "scripts/make-corpus.mjs: splice a custom section whose name is the single byte 0xFF (invalid UTF-8) onto the stripped-name.wasm bytes; hand-authored bytes teach the malformed case"
+  },
+  "huge-imports": {
+   "path": "dist/wasm/huge-imports.wasm",
+   "source": "src/wasm/huge-imports/",
+   "recipe": "scripts/make-corpus.mjs: wat2wasm --debug-names on the generated WAT (scripts/make-corpus.mjs writes it from its 2000-line import template)"
+  },
+  "deep-types": {
+   "path": "dist/wasm/deep-types.wasm",
+   "source": "src/wasm/deep-types/",
+   "recipe": "scripts/make-corpus.mjs: wasm-tools parse on the WAT it generates (a GC subtype chain 128 deep with growing reference fields; wasm-tools refuses sub type hierarchies past depth 63)"
+  },
+  "precompiled-cwasm": {
+   "path": "dist/wasm/precompiled.cwasm",
+   "source": "src/wasm/precompiled/",
+   "recipe": "scripts/make-corpus.mjs: copy of a small compiled module with wasmtime.precompiled markers; a .cwasm in dist/ is refused at vetting (H5), so the file is data, never a module entry"
+  },
+  "netwasm-hello": {
+   "path": "dist/wasm/netwasm-hello.wasm",
+   "source": "src/wasm/netwasm/hello/",
+   "recipe": "scripts/netwasm/build-component.mjs --recipe hello, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, Run profile: plan default core -Oz"
+  },
+  "netwasm-linq": {
+   "path": "dist/wasm/netwasm-linq.wasm",
+   "source": "src/wasm/netwasm/linq/",
+   "recipe": "scripts/netwasm/build-component.mjs --recipe linq, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, Run profile: plan default core -Oz"
+  },
+  "netwasm-regex": {
+   "path": "dist/wasm/netwasm-regex.wasm",
+   "source": "src/wasm/netwasm/regex/",
+   "recipe": "scripts/netwasm/build-component.mjs --recipe regex --core-opt O0, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, the core Optimization stage runs at -O0 with debug kept (the playground unoptimised profile) instead of the plan default -Oz, so this component is deliberately large and exercises the 16 MiB COMPONENT_MAX budget"
+  },
+  "netwasm-hashing": {
+   "path": "dist/wasm/netwasm-hashing.wasm",
+   "source": "src/wasm/netwasm/hashing/",
+   "recipe": "scripts/netwasm/build-component.mjs --recipe hashing, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, Run profile: plan default core -Oz"
+  },
+  "netwasm-json": {
+   "path": "dist/wasm/netwasm-json.wasm",
+   "source": "src/wasm/netwasm/json/",
+   "recipe": "scripts/netwasm/build-component.mjs --recipe json-dom, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, Run profile: plan default core -Oz"
+  }
+ },
+ "vendor": {},
+ "solid": "2.0.3"
 }

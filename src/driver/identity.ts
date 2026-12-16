@@ -48,3 +48,30 @@ export function viewerLogin(ctx: Ctx): (() => string | null) | undefined {
   if (viewer === undefined) return undefined;
   return () => viewer.login ?? null;
 }
+
+export const UNAVAILABLE = "not available: needs the grant viewer:login, which an admin gives by hand";
+
+export type Login = { state: "ok"; login: string } | { state: "failed"; why: string } | { state: "unavailable"; why: string };
+
+// GitHub's rule for a login. An answer is shown in kept state, so nothing else passes.
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+
+/** Asks tehas for the signed-in login through `call`, and says how it went. */
+export function lookUp(call: (() => string | null) | undefined): Login {
+  if (call === undefined) return { state: "unavailable", why: UNAVAILABLE };
+  let login: string | null;
+  try {
+    login = call();
+  } catch (e) {
+    return { state: "failed", why: `tehas did not answer: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  if (login === null || login === "") return { state: "failed", why: "tehas knows no signed-in user" };
+  if (!LOGIN.test(login)) return { state: "failed", why: "tehas answered something that is not a login" };
+  return { state: "ok", login };
+}
+
+/** Who a run answers to: the login, or why there is none. */
+export function who(call: (() => string | null) | undefined): string {
+  const login = lookUp(call);
+  return login.state === "ok" ? login.login : login.why;
+}

@@ -1,6 +1,10 @@
 {
-  "what": "The plugin cannot reach tehas: the login hop fails with the reason, the greeting is plain.",
-  "identity": { "error": "test-error: connection refused" },
+  "what": "The plugin answers: the table shows the corpus.",
+  "identity": {
+    "error": "test-error: connection refused"
+  },
   "backend": "up",
-  "expect": ["ok", "ok", "failed", "ok"]
+  "expect": [
+    "table"
+  ]
 }

@@ -1,118 +1,104 @@
-// The views' models and their channel, without a browser: what the host's
-// output and a press's answer mean, the four status lines in each state,
-// the notes, and the port the channel talks on.
-//
-// TODO(#3297): moves to `tehas plugin test` with the driver's tests.
-
+// The inspector's pure model: what the host's output and the press's answer
+// mean, and the wasm reader that only reads bytes. The reader is held to
+// the build-side twin, scripts/netwasm/wasm-sections.mjs, over every
+// embedded fixture: the frame and the build must never disagree about a
+// module's shape.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Greeting, Login, Seen } from "#dist/view/hello.model.js";
-import { fromAnswer, fromOutput, GREETING, view, waiting } from "#dist/view/hello.model.js";
-import { seenNotes, status } from "#dist/view/notes.model.js";
-import { connect, type Frame } from "#dist/view/source.js";
+import type { Answer } from "#dist/view/inspector.model.js";
+import { fromAnswer, fromOutput, readWasm, size, unbase64 } from "#dist/view/inspector.model.js";
+import { listExports, listImports, hasNameSection } from "../scripts/netwasm/wasm-sections.mjs";
+import { corpusFacts } from "#dist/driver/corpus.data.js";
+import type { Files, Frame } from "#dist/view/source.js";
+import { connect } from "#dist/view/source.js";
 
-const greeting = (login: Login): Greeting => ({
-  message: login.state === "ok" ? `Hello, ${login.login}` : "Hello, world",
-  at: "2000-03-04T05:06:07.000Z",
-  login,
+const files = (value: Files): { state: "ok"; value: Files } => ({ state: "ok", value });
+
+const row = (entry: string) => ({
+  entry,
+  file: `dist/wasm/.wasm`,
+  bytes: 100,
+  sha256: "0".repeat(64),
+  verdict: "accept" as const,
+  reasons: [],
+  expected: "accept" as const,
+  agrees: true,
+  what: "test",
+  rule: "test",
+  spec: "test",
 });
-const lines = (v: { hops: { state: string; text: string }[] }) => v.hops.map((h) => [h.state, h.text]);
-const files = (f: Record<string, string>) => ({ state: "ok" as const, value: f });
-const plain = greeting({ state: "unavailable", why: "test-why" });
 
-test("output: a greeting, none yet, and each failure", () => {
-  assert.deepEqual(fromOutput(files({ [GREETING]: JSON.stringify(plain) })), { state: "ok", value: plain });
+test("output: a corpus report, none yet, and each failure", () => {
   assert.deepEqual(fromOutput(files({})), { state: "ok", value: null });
-  assert.deepEqual(fromOutput(files({ [GREETING]: "{" })), { state: "failed", why: "not JSON" });
-  assert.deepEqual(fromOutput(files({ [GREETING]: '{"message": 1}' })), { state: "failed", why: "not a greeting" });
-  assert.deepEqual(fromOutput({ state: "failed", why: "down: test-error" }), { state: "failed", why: "down: test-error" });
+  const report = { spec: "2.0.0-r14", totalBytes: 100, totalBudgetBytes: 1048576, rows: [row("a")], embeds: [] };
+  assert.deepEqual(fromOutput(files({ "corpus.json": JSON.stringify(report) })), { state: "ok", value: report });
+  assert.deepEqual(fromOutput(files({ "corpus.json": "{" })), { state: "failed", why: "corpus.json is no JSON" });
+  assert.deepEqual(fromOutput(files({ "corpus.json": '{"rows": 1}' })), { state: "failed", why: "not a corpus report" });
+  assert.deepEqual(fromOutput({ state: "failed", why: "down: test" }), { state: "failed", why: "down: test" });
 });
 
-test("answer: a greeting, and anything else refused", () => {
-  const g = greeting({ state: "ok", login: "test-user-7f3a" });
-  assert.deepEqual(fromAnswer({ state: "ok", value: g }), { state: "ok", value: g });
-  assert.deepEqual(fromAnswer({ state: "ok", value: { message: "hi" } }), { state: "failed", why: "not a greeting" });
-  assert.deepEqual(fromAnswer({ state: "failed", why: "busy: test-error" }), { state: "failed", why: "busy: test-error" });
+test("answer: an inspect answer, and anything else refused", () => {
+  const a: Answer = { kind: "inspect", for: "test-user", rows: [{ entry: "a", verdict: "accept", agrees: true }] };
+  assert.deepEqual(fromAnswer({ state: "ok", value: a }), { state: "ok", value: a });
+  assert.deepEqual(fromAnswer({ state: "ok", value: { kind: "inspect", rows: [] } }), { state: "failed", why: "not an inspect answer" });
+  assert.deepEqual(fromAnswer({ state: "ok", value: null }), { state: "failed", why: "not an inspect answer" });
 });
 
-test("loading: the first hop is ok and the rest wait", () => {
-  const v = view(waiting);
-  assert.equal(v.headline, "Loading the greeting.");
-  assert.deepEqual(lines(v), [
-    ["ok", "ok"],
-    ["waiting", "waiting"],
-    ["waiting", "waiting"],
-    ["waiting", "waiting"],
-  ]);
+const MODULE = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, // magic + version
+  1, 4, 1, 96, 0, 0, // type: () -> ()
+  2, 10, 1, 3, 101, 110, 118, 5, 97, 98, 111, 114, 116, 0, 0, // import env.abort -> func
+  7, 10, 1, 6, 109, 101, 109, 111, 114, 121, 2, 0, // export memory (mem 0)
+  5, 3, 1, 0, 1, // memory 1 page
+]);
+
+test("the reader: a core module's sections, imports and exports", () => {
+  const facts = readWasm(MODULE);
+  assert.equal(facts.shape, "core");
+  assert.deepEqual(facts.imports, ["env.abort:func"]);
+  assert.deepEqual(facts.exports, ["memory"]);
+  assert.equal(facts.error, undefined);
+  assert.equal(facts.sections.length, 5);
 });
 
-test("the plugin unreachable: the fallback, and the hops after it not reached", () => {
-  const v = view({ output: { state: "failed", why: "down: test-error" }, answer: { state: "waiting" } });
-  assert.equal(v.headline, "No greeting from the plugin.");
-  assert.deepEqual(lines(v), [
-    ["ok", "ok"],
-    ["failed", "failed: down: test-error"],
-    ["skipped", "not reached"],
-    ["skipped", "not reached"],
-  ]);
+test("the reader: garbage is reported, never thrown", () => {
+  assert.equal(readWasm(new Uint8Array([1, 2, 3])).error, "not a wasm module (bad magic)");
+  assert.equal(readWasm(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 7, 200])).error, "truncated section header");
 });
 
-test("the output in, the press on its way: the last run's greeting, two hops waiting", () => {
-  const v = view({ output: { state: "ok", value: plain }, answer: { state: "waiting" } });
-  assert.equal(v.headline, "Hello, world");
-  assert.deepEqual(lines(v).slice(1), [
-    ["ok", "ok"],
-    ["waiting", "waiting"],
-    ["waiting", "waiting"],
-  ]);
+test("the reader agrees with the build's twin over every embedded fixture", () => {
+  for (const fact of corpusFacts) {
+    if (fact.embed === null) continue;
+    const bytes = unbase64(fact.embed);
+    assert.ok(bytes, fact.entry);
+    const facts = readWasm(bytes!);
+    const buildImports = listImports(bytes!).map((i) => (i.kind === "memory" ? `.:${i.shared ? ":shared" : ""}` : `.:`));
+    const buildExports = listExports(bytes!);
+    if (fact.entry === "bad-custom-section") {
+      assert.notEqual(facts.error, undefined, "the malformed section must stop the reader too");
+      continue;
+    }
+    assert.equal(facts.error, undefined, `: `);
+    assert.deepEqual(facts.imports, buildImports, `: imports`);
+    assert.deepEqual(facts.exports, buildExports, `: exports`);
+    assert.equal(facts.hasNameSection, hasNameSection(bytes!), `: name section`);
+    assert.equal(facts.shape, fact.component === true ? "component" : "core", `: shape`);
+  }
 });
 
-test("every hop ok: the greeting names the login", () => {
-  const seen: Seen = { output: { state: "ok", value: plain }, answer: { state: "ok", value: greeting({ state: "ok", login: "test-user-7f3a" }) } };
-  const v = view(seen);
-  assert.equal(v.headline, "Hello, test-user-7f3a");
-  assert.deepEqual(
-    lines(v).map(([s]) => s),
-    ["ok", "ok", "ok", "ok"],
-  );
+test("the reader: shared memory shows as the refused shape", () => {
+  // (module (import "env" "memory" (memory 1 1 shared))) — one import, shared flag set.
+  const shared = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 2, 9, 1, 3, 101, 110, 118, 6, 109, 101, 109, 111, 114, 121, 2, 3, 1, 1]);
+  const facts = readWasm(shared);
+  assert.equal(facts.sharedMemoryImport, true);
 });
 
-test("the login hop failed or unavailable: its reason, and the plain greeting", () => {
-  const failed = view({
-    output: { state: "ok", value: null },
-    answer: { state: "ok", value: greeting({ state: "failed", why: "tehas did not answer: test-error" }) },
-  });
-  assert.equal(failed.headline, "Hello, world");
-  assert.deepEqual(lines(failed)[2], ["failed", "failed: tehas did not answer: test-error"]);
-  const why = "not available: needs the grant viewer:login, which an admin gives by hand";
-  const unavailable = view({ output: { state: "ok", value: null }, answer: { state: "ok", value: greeting({ state: "unavailable", why }) } });
-  assert.deepEqual(lines(unavailable)[2], ["unavailable", why]);
-});
-
-test("a refused press: the login hop not reached, the last hop failed", () => {
-  const v = view({ output: { state: "ok", value: plain }, answer: { state: "failed", why: "busy: test-error" } });
-  assert.deepEqual(lines(v).slice(2), [
-    ["skipped", "not reached"],
-    ["failed", "failed: busy: test-error"],
-  ]);
-});
-
-test("the hops are named in order", () => {
-  assert.deepEqual(
-    view(waiting).hops.map((h) => h.name),
-    ["1. The view loads", "2. The view reaches the plugin", "3. The plugin reaches tehas for the login", "4. The plugin answers"],
-  );
-});
-
-test("the notes: none yet, a list, and each failure", () => {
-  assert.deepEqual(seenNotes(files({})), { state: "ok", notes: [] });
-  assert.equal(status({ state: "ok", notes: [] }), "No notes yet: the timed run has not run.");
-  const n = { id: "nota-0a1b2c", day: "2000-03-04", title: "Sia hereditage", text: "Nos e servi." };
-  assert.deepEqual(seenNotes(files({ "notes.json": JSON.stringify([n]) })), { state: "ok", notes: [n] });
-  assert.equal(status({ state: "ok", notes: [n] }), "1 notes, newest first.");
-  assert.deepEqual(seenNotes(files({ "notes.json": '[{"id": 1}]' })), { state: "failed", why: "not a list of notes" });
-  assert.equal(status(seenNotes({ state: "failed", why: "down: test-error" })), "No notes: down: test-error.");
-  assert.equal(status({ state: "waiting" }), "Loading the notes.");
+test("unbase64 and size", () => {
+  assert.deepEqual([...(unbase64("AGFzbQEAAAA=") ?? [])], [0, 97, 115, 109, 1, 0, 0, 0]);
+  assert.equal(unbase64("###"), null);
+  assert.equal(size(100), "100 B");
+  assert.equal(size(2048), "2.0 KiB");
+  assert.equal(size(3 * 1048576), "3.00 MiB");
 });
 
 /** A frame whose parent hands it `ports`, as a host element would. */
