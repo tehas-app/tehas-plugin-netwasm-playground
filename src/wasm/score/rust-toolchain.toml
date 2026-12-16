@@ -1,0 +1,8 @@
+# The Rust the score module is built with, pinned with its target. Our own
+# modules target wasm32-unknown-unknown, so they import nothing (spec v2
+# part 1.1).
+[toolchain]
+channel = "1.100.0"
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"
+components = ["clippy"]

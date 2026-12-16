@@ -1,0 +1,6 @@
+{
+  "what": "The plugin cannot reach tehas: the login hop fails with the reason, the greeting is plain.",
+  "identity": { "error": "test-error: connection refused" },
+  "backend": "up",
+  "expect": ["ok", "ok", "failed", "ok"]
+}

@@ -1,0 +1,28 @@
+# How this repository is kept, for the tehas system. Each table has one
+# owner; [standard], [platform], [checks] and [sha256] are
+# scripts/architecture.py's.
+#
+# Plugins follow coding standard std4, the plugin standard. This repository
+# follows the std4 line: each run of the architecture test resolves the
+# line's latest stamp and reads its checks from it. Following the line is
+# not conformance. A standard only goes up.
+[standard]
+url = "https://github.com/tehas-app/tehas-standard"
+version = "std4"
+
+# The toolchains this repository builds or checks with, at the majors the
+# standard allows. List only the ones the repository uses: rust is for the
+# score module in src/wasm/score/, and goes with it (bin/new --no-wasm).
+[platform]
+rust = "1.x"
+typescript = "7.x"
+
+[checks]
+# What this repository vendors from the standard at this version, and
+# each file's sha256 (coding standard v2.1 section 4.3). Written by
+# tehas-standard's tools/dot_tehas.py; never edited by hand.
+profiles = []
+
+[sha256]
+"scripts/architecture.py" = "1b9ccd939e121564b18ea315e4816a4b625265677ba23dcab0447ea4cafee9ee"
+"scripts/architecture_test.py" = "2ba94f661b81bb5c19671a0c33bbbe8e5f31d4ad684595a59b2cf48537a5f5a3"

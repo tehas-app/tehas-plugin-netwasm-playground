@@ -1,0 +1,186 @@
+# The architecture test's checks for a plugin repository.
+# scripts/architecture.py is the same in every tehas repository and reads
+# this file. Each max is a ratchet; a max above 0 says why.
+#
+# The checks read src/ only: the test reads tracked files, and dist/ is never
+# tracked (it ships in the release package, plugin standard §3a). bin/build
+# checks the built dist/ for the same imports, eval, Function( and require(.
+
+version = 1
+method = "https://github.com/tehas-app/tehas-standard"
+
+[[check]]
+id = "driver-imports"
+rule = "R8"
+what = "a driver imports only tehas and its own files, never node: or a package (spec v2 part 3)"
+pattern = '''\b(from|import)\s*\(?\s*["'](?!tehas["']|\.\.?/)'''
+files = ["src/driver/**/*.ts"]
+comment = "//"
+max = 0
+
+[[check]]
+id = "no-eval"
+rule = "R3"
+what = "no eval and no Function( in the plugin's own code (spec v2 part 3), comments included"
+pattern = '\beval\b|\bFunction\s*\('
+files = ["src/**/*.ts", "src/**/*.tsx"]
+max = 0
+
+[[check]]
+id = "computed-import"
+rule = "R8"
+what = "no dynamic import of anything but a string literal, and no require(, in src/"
+pattern = '''\bimport\s*\((?!\s*["'][^"'\\]*["']\s*\))|\brequire\s*\('''
+files = ["src/**/*.ts", "src/**/*.tsx"]
+max = 0
+
+[[check]]
+id = "driver-global-lookup"
+rule = "R8"
+what = "a driver looks nothing up by name: no globalThis"
+pattern = '\bglobalThis\b'
+files = ["src/driver/**/*.ts"]
+max = 0
+
+[[check]]
+id = "driver-network"
+rule = "R2"
+what = "a driver reaches nothing but the tehas module: no fetch, no sockets"
+pattern = '\bfetch\s*\(|\bWebSocket\b|\bXMLHttpRequest\b'
+files = ["src/driver/**/*.ts"]
+comment = "//"
+max = 0
+
+[[check]]
+id = "untyped"
+rule = "R4"
+what = "no any in src/: the seams are typed"
+pattern = ':\s*any\b|\bas\s+any\b|<any>'
+files = ["src/**/*.ts", "src/**/*.tsx"]
+comment = "//"
+max = 0
+
+# Coding standard v3's checks for plugins (R11 to R14), each under its v3
+# rule. In a plugin the script reads src/ only for these rules; dist/ is
+# never tracked (it ships in the release package), and is the host's to vet
+# and bin/build's to check.
+
+[[check]]
+id = "ts-escape"
+rule = "R12"
+what = "v3 R12: no TypeScript escape hatch in src/ (@ts-ignore, @ts-nocheck, @ts-expect-error, any, {*})"
+pattern = '@ts-(ignore|nocheck|expect-error)|:\s*any\b|\bas\s+any\b|<any>|\{\*\}'
+files = ["src/**/*.ts", "src/**/*.tsx"]
+max = 0
+why = "v3 R12 names any and {*} as escape hatches, and in a plugin R12 reads src/ only; the TypeScript of tests/, sim/ and scripts/ keeps its count in tools-ts-escape"
+
+[[check]]
+id = "tools-ts-escape"
+rule = "R4"
+what = "no TypeScript escape hatch in the tooling outside src/ (tests, simulator, scripts): an escape hatch is an untyped seam"
+pattern = '@ts-(ignore|nocheck|expect-error)'
+files = ["tests/**/*.ts", "sim/**/*.ts", "scripts/**/*.ts"]
+max = 0
+
+[[check]]
+id = "sh-escape"
+rule = "R4"
+what = "no shellcheck disable in bin/ (the escape hatch v3 R12 counts for shell; kept under R4, since in a plugin the script reads R12's checks in src/ only, where there is no shell)"
+pattern = '#\s*shellcheck\s+disable'
+files = ["bin/*"]
+max = 0
+
+[[check]]
+id = "rs-escape"
+rule = "R12"
+what = "v3 R12: no #[allow( in the WebAssembly module's Rust"
+pattern = '#!?\[allow\('
+files = ["src/wasm/*/src/**/*.rs"]
+max = 0
+
+[[check]]
+id = "kit-own-fetch"
+rule = "R11"
+what = "v3 R11: no fetch in the views' entries, models and render files; data comes in through src/view/source.ts alone"
+pattern = '\bfetch\s*\('
+files = ["src/view/**/*.ts", "src/view/**/*.tsx"]
+allowed = [
+  # the views' one data source, until the kit's feed and the host's postMessage channel are given
+  "src/view/source.ts",
+]
+comment = "//"
+max = 0
+
+[[check]]
+id = "kit-raw-html"
+rule = "R11"
+what = "v3 R11: no innerHTML, outerHTML, insertAdjacentHTML or document.write"
+pattern = '\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b'
+files = ["src/**/*.ts", "src/**/*.tsx", "src/**/*.html"]
+comment = "//"
+max = 0
+
+[[check]]
+id = "kit-solid-import"
+rule = "R11"
+what = "v3 R11: Solid is imported only by the view's files in src/view/"
+pattern = '''from\s*["'](solid-js|@solidjs/web)'''
+files = ["src/driver/**/*.ts", "src/view/*.model.ts", "src/view/source.ts"]
+max = 0
+
+[[check]]
+id = "model-pure"
+rule = "R13"
+what = "v3 R13: the models and the driver's core read no DOM, network, clock or storage and call no host function; main.ts is the one shell"
+pattern = '''\b(document|window|localStorage)\b|\bfetch\s*\(|Date\.now|new Date\(\)|from\s*["'](tehas|solid-js|@solidjs/web)["']|\b(fs|git|model|wasm)\.(read|write|list|stat|remove|load|chat|head|diff|show|log)\('''
+files = ["src/view/*.model.ts", "src/driver/hello.ts", "src/driver/nota.ts", "src/driver/score.ts", "src/driver/identity.ts"]
+comment = "//"
+max = 0
+
+[[check]]
+id = "plugin-provider"
+rule = "R14"
+what = "v3 R14: no model provider's host or key in src/; the model only through model.chat"
+pattern = '(api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|OPENAI_API_KEY|ANTHROPIC_API_KEY)'
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "kit-copy"
+rule = "R11"
+what = "v3 R11: no copy of Solid or the kit in src/: no import of a local solid*.js or kit file; the host maps solid-js and @solidjs/web to its kit"
+pattern = '''(from|import)\s*\(?\s*["'][^"']*/(solid[^/"']*\.js|kit(\.css|\.js|/[^"']*))["']|@import\s+(url\()?["']?[^"')]*kit\.css'''
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "vendor-unlisted"
+rule = "R11"
+what = "v3 R11: no import from a vendor folder in src/; the plugin's manifest lists no vendor library"
+pattern = '''(from|import)\s*\(?\s*["'][^"']*/vendor/'''
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "ts-strict"
+rule = "R12"
+what = "v3 R12: TypeScript strict is never switched off in src/; the tsconfig files sit outside src/, where scripts/validate.ts holds the strict family on, and bin/build runs tsc strict"
+pattern = '''["']?(strict|noImplicitAny|strictNullChecks|noUncheckedIndexedAccess)["']?\s*:\s*false'''
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "py-escape"
+rule = "R12"
+what = "v3 R12: no Python escape hatch (# type: ignore, Any) in src/; the only Python here is the vendored architecture script"
+pattern = '''#\s*type:\s*ignore|\btyping\.Any\b|from\s+typing\s+import\s+[^\n]*\bAny\b'''
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "global-state"
+rule = "R3"
+what = "no mutable module state in src/: no top-level let or var, exported or not"
+pattern = '^(export\s+)?(let|var)\s'
+files = ["src/**/*.ts", "src/**/*.tsx"]
+max = 0

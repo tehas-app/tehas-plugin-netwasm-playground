@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Makes dist/ from src/: the driver's JavaScript, the view's JavaScript, HTML
+# and CSS, and any WebAssembly module. It is the one entry point for the
+# build: check.yml calls it, and an author who makes JS, HTML or wasm with
+# other tools changes this script and nothing else.
+#
+# It runs on the author's machine or in CI, never in the plugin or the
+# operator. dist/ is never committed: the release workflow builds it from the
+# tagged commit and bin/pack ships it as the release package, which tehas
+# runs by its digest (plugin standard §3a). tehas builds nothing.
+#
+# The tools are pinned in package.json and package-lock.json: TypeScript 7's
+# tsc checks the types and writes the JavaScript, and Solid 2's compiler
+# (through Babel) turns the view's JSX into DOM code. scripts/build.mjs holds
+# the steps. Each module in src/wasm/<name>/ (Rust, a cdylib) is built here with
+# the toolchain and target its rust-toolchain.toml pins, into dist/wasm/<name>.wasm,
+# with its name section kept, offline from its vendored crates. With no crate
+# there (bin/new --no-wasm) that step does nothing. (componentize-js is not a plugin's tool: tehas builds the engine.)
+#
+# usage: bin/build
+# exit: 0 dist/ is made; 1 a type error, a compile error or a dist/ check
+#       failed; 64 usage; 78 a crate in src/wasm/ is there but not its pinned Rust.
+set -euo pipefail
+
+if [ "$#" -ne 0 ]; then
+  echo "usage: bin/build" >&2
+  exit 64
+fi
+cd "$(dirname "$0")/.."
+[ -d node_modules ] || npm ci --no-audit --no-fund
+node scripts/build.mjs
+
+rm -rf dist/wasm
+# Each module is a crate in src/wasm/<name>/, with the Rust and the target
+# its rust-toolchain.toml pins, built into dist/wasm/<name>.wasm. Its lib is
+# named <name> (dashes as underscores).
+for crate in src/wasm/*/; do
+  [ -f "$crate/Cargo.toml" ] || continue
+  name=$(basename "$crate")
+  if [ ! -f "$crate/rust-toolchain.toml" ]; then
+    echo "build: $crate has no rust-toolchain.toml; pin its channel and targets there" >&2
+    exit 78
+  fi
+  pinned=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$crate/rust-toolchain.toml")
+  target=$(sed -n 's/^targets = \["\([^"]*\)".*$/\1/p' "$crate/rust-toolchain.toml")
+  if [ -z "$target" ]; then
+    echo "build: $crate/rust-toolchain.toml names no target; write targets = [\"<target>\"] on one line" >&2
+    exit 78
+  fi
+  have=$(cd "$crate" && rustc --version 2>/dev/null | awk '{print $2}') || true
+  if [ -z "$pinned" ] || [ -z "$target" ] || [ "$have" != "$pinned" ]; then
+    echo "build: $crate needs rustc ${pinned:-<channel in rust-toolchain.toml>} with the ${target:-<targets in rust-toolchain.toml>} target (have: ${have:-none}); install it with rustup, or remove the module" >&2
+    exit 78
+  fi
+  # The paths of this machine stay out of the module, so a rebuild anywhere
+  # gives the same bytes and no home folder ships: this checkout, cargo's
+  # home, and the toolchain's own sources (rust-src, when installed), which
+  # take the /rustc/<commit> paths a toolchain without rust-src builds with.
+  # --offline: vendored crates only (vetting has no network).
+  sysroot=$(cd "$crate" && rustc --print sysroot)
+  commit=$(cd "$crate" && rustc -vV | sed -n 's/^commit-hash: //p')
+  cargo_home=${CARGO_HOME:-$HOME/.cargo}
+  (cd "$crate" && RUSTFLAGS="--remap-path-prefix=$PWD=src/wasm/$name --remap-path-prefix=$sysroot/lib/rustlib/src/rust=/rustc/$commit --remap-path-prefix=$cargo_home=/cargo" \
+    CARGO_TARGET_DIR=../../../build/wasm cargo build -q --locked --offline --release --target "$target")
+  mkdir -p dist/wasm
+  cp "build/wasm/$target/release/${name//-/_}.wasm" "dist/wasm/$name.wasm"
+  echo "build: dist/wasm/$name.wasm made from $crate"
+done

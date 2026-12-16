@@ -1,0 +1,6 @@
+{
+  "what": "The view cannot reach the plugin: its output is not there, and the hops after it are not reached.",
+  "identity": { "login": "test-user-{hex4}" },
+  "backend": "down",
+  "expect": ["ok", "failed", "skipped", "skipped"]
+}

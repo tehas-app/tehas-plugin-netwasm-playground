@@ -1,0 +1,6 @@
+{
+  "what": "The ctx has no viewer, as when an admin has not given viewer:login: the login hop says it is not available, the greeting is plain.",
+  "identity": { "login": null },
+  "backend": "up",
+  "expect": ["ok", "ok", "unavailable", "ok"]
+}

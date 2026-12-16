@@ -1,0 +1,6 @@
+{
+  "what": "Every hop ok: tehas knows who is signed in, and the plugin greets them.",
+  "identity": { "login": "test-user-{hex4}" },
+  "backend": "up",
+  "expect": ["ok", "ok", "ok", "ok"]
+}

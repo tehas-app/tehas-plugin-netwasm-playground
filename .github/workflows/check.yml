@@ -1,0 +1,127 @@
+# The plugin's gate, the steps bin/validate runs, in four jobs: `types`
+# (coding standard std4 R12), `plugin` (R14: dist/ built fresh and never
+# tracked, the checks, the release package packed and checked, tehas plugin
+# check once tehas has it), `check` (the lint, the tests and the simulator)
+# and `architecture` (the architecture test, at the standard's std4 line
+# head). Runs on every pull request and on pushes to main, on the org's own
+# runners (label tehas): hosted minutes on a private repository are billed
+# (tehas-app/tehas-docs#63).
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  types:
+    runs-on: [self-hosted, tehas]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.22.1
+      - name: the pinned tools
+        run: |
+          npm ci --no-audit --no-fund
+          # The Rust each src/wasm/<name>/rust-toolchain.toml pins, with its target.
+          for c in src/wasm/*/; do if [ -f "$c/rust-toolchain.toml" ]; then (cd "$c" && rustup toolchain install); fi; done
+      - name: tsc, strict
+        run: |
+          bin/build
+          npx --no-install tsc -p tsconfig.tests.json
+      - name: clippy
+        run: |
+          for c in src/wasm/*/; do
+            [ -f "$c/Cargo.toml" ] || continue
+            target=$(sed -n 's/^targets = \["\([^"]*\)".*$/\1/p' "$c/rust-toolchain.toml")
+            (cd "$c" && CARGO_TARGET_DIR=../../../build/wasm cargo clippy --locked --offline --release --target "$target" -- -D warnings)
+          done
+
+  plugin:
+    runs-on: [self-hosted, tehas]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.22.1
+      - name: the pinned tools
+        run: |
+          npm ci --no-audit --no-fund
+          for c in src/wasm/*/; do if [ -f "$c/rust-toolchain.toml" ]; then (cd "$c" && rustup toolchain install); fi; done
+      - name: build
+        run: bin/build
+      - name: dist/ is not tracked
+        # It ships in the release package (plugin standard §3a), never in git.
+        run: test -z "$(git ls-files -- dist)" || { echo "dist/ is tracked; run git rm -r --cached dist"; exit 1; }
+      - name: the checks
+        run: |
+          npx --no-install tsc -p tsconfig.tests.json
+          node build/js/scripts/validate.js .
+      - name: the release package
+        run: bin/pack ci
+      - name: tehas plugin check
+        # Placeholder until tehas-factory#3301 ships the command; it does not fail.
+        run: echo "tehas plugin check is not available yet (tehas-factory#3301); skipped"
+
+  check:
+    runs-on: [self-hosted, tehas]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.22.1
+      - name: the pinned tools
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install --only-shell chromium
+          # shellcheck at a pinned release and sha256: the org's runner image has no shellcheck.
+          curl -fsSLo "$RUNNER_TEMP/sc.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $RUNNER_TEMP/sc.tar.xz" | sha256sum --check --quiet
+          tar -xJf "$RUNNER_TEMP/sc.tar.xz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
+          for c in src/wasm/*/; do if [ -f "$c/rust-toolchain.toml" ]; then (cd "$c" && rustup toolchain install); fi; done
+      - name: lint
+        run: |
+          npx --no-install biome check .
+          shellcheck -x bin/*
+      - name: tests
+        run: bin/test
+      - name: the simulator, every scenario
+        run: bin/sim --smoke --no-build
+
+  architecture:
+    # Python and git only: no install. It fetches only the standard's std4
+    # line head, which the script reads its checks from. The script refuses
+    # to run when a file .tehas/tehas.toml pins (itself and its test
+    # included) differs from its sha256.
+    runs-on: [self-hosted, tehas]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # architecture.py --base reads the base's .tehas/architecture.toml from git.
+          fetch-depth: 0
+      - name: the script's own tests
+        run: python3 -I scripts/architecture_test.py
+      - name: the architecture test
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            python3 -I scripts/architecture.py --base "origin/$BASE_REF"
+          else
+            python3 -I scripts/architecture.py
+          fi

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Turns a fresh copy of the example plugin into a new plugin: it renames the
+# package, the manifest's name and label, the views' elements and title and
+# the README heading, resets CHANGELOG.md and the version, takes out the
+# example's own text, rebuilds dist/ and runs nothing else. The skill
+# skills/make-a-plugin/ stays. Then run bin/validate.
+#
+# It runs once, on a fresh copy, and refuses a copy that is already a new
+# plugin. It runs on the author's machine, never in the plugin.
+#
+# usage: bin/new <name> [--no-wasm]
+#   <name>     1 to 12 lowercase letters and digits, starting with a letter
+#   --no-wasm  also remove the WebAssembly part: src/wasm/score/, dist/wasm/, the
+#              driver's score.ts and rust in .tehas/tehas.toml
+# exit: 0 done; 1 refused; 64 usage.
+set -euo pipefail
+
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || { [ "$#" -eq 2 ] && [ "$2" != --no-wasm ]; }; then
+  echo "usage: bin/new <name> [--no-wasm]" >&2
+  exit 64
+fi
+cd "$(dirname "$0")/.."
+# The tools are compiled against dist/'s types, so build first.
+bin/build >/dev/null
+npx --no-install tsc -p tsconfig.tests.json
+node build/js/scripts/new.js . "$@"
+bin/build >/dev/null
+echo "new: next, bin/validate"
