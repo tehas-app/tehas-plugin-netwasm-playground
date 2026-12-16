@@ -60,11 +60,11 @@ test("a bad manifest: a field the schema does not know", () => {
 test("a declared part whose file does not exist", () => {
   const p = after((d) =>
     json(d, "tehas-plugin.json", (v) => {
-      const notes = (v.views as { entry: string }[])[1];
-      if (notes) notes.entry = "dist/view/gone.html";
+      const view = (v.views as { entry: string }[])[0];
+      if (view) view.entry = "dist/view/gone.html";
     }),
   );
-  assert.deepEqual(p, ["tehas-plugin.json: views[1].entry: dist/view/gone.html does not exist; run bin/build, or point it at the view's page in dist/view/"]);
+  assert.deepEqual(p, ["tehas-plugin.json: views[0].entry: dist/view/gone.html does not exist; run bin/build, or point it at the view's page in dist/view/"]);
 });
 
 test("a hook names its point as hook:<when>:<event> and its module in dist/driver/", () => {
@@ -82,7 +82,7 @@ test("a hook names its point as hook:<when>:<event> and its module in dist/drive
   );
   assert.equal(p.length, 4, p.join("\n"));
   assert.match(p[0] ?? "", /^tehas-plugin\.json: hooks\[1\]\.at: "hook:after:change\.offered=deny" does not match /);
-  assert.match(p[1] ?? "", /^tehas-plugin\.json: asks\[9\]: unknown grant "hook:after:change\.offered=deny"; /);
+  assert.match(p[1] ?? "", /^tehas-plugin\.json: asks\[6\]: unknown grant "hook:after:change\.offered=deny"; /);
   assert.match(p[2] ?? "", /^tehas-plugin\.json: hooks\[3\]\.entry: "dist\/view\/index\.html" does not match /);
   assert.equal(p[3], "tehas-plugin.json: hooks[2].entry: dist/driver/gone.js does not exist; run bin/build, or point it at the hook's module in dist/driver/");
 });
@@ -245,7 +245,7 @@ test("a feed path built at run time is refused", () => {
 });
 
 test("a check whose glob matches no file, as when it is copied from another plugin", () => {
-  const p = after((d) => edit(d, ".tehas/architecture.toml", (s) => s.replace('"src/driver/hello.ts", ', '"src/driver/gone.ts", ')));
+  const p = after((d) => edit(d, ".tehas/architecture.toml", (s) => s.replace('"src/driver/corpus.ts", ', '"src/driver/gone.ts", ')));
   assert.deepEqual(p, [
     '.tehas/architecture.toml: check model-pure: the glob "src/driver/gone.ts" matches no file, so the check holds by checking nothing; name the files it should check, or remove the glob',
   ]);
@@ -386,7 +386,7 @@ test("a plugin other than the example that keeps the example's AGENTS.md opening
 const bare = (s: string) => s.replace(/^---\n[\s\S]*?\n---\n+/, "");
 
 test("a skill's frontmatter: the two keys pass, any other and a bad list are refused, and the heading follows it", () => {
-  const skill = "skills/example/SKILL.md";
+  const skill = "skills/audit/SKILL.md";
   const ok = after((d) => edit(d, skill, (s) => `---\ndescription: test-about\nchats: [obeya, wizard, assistant, plugin]\n---\n\n${bare(s)}`));
   assert.deepEqual(ok, []);
   const bad = after((d) => edit(d, skill, (s) => `---\ndescription: test-about\nchat: [obeya]\nchats: obeya\nentry: test-entry\n---\n${bare(s)}`));
@@ -405,7 +405,7 @@ test("a skill's frontmatter: the two keys pass, any other and a bad list are ref
 });
 
 test("a skill's frontmatter: plain values only, each key once, description required, and the title right after", () => {
-  const skill = "skills/example/SKILL.md";
+  const skill = "skills/audit/SKILL.md";
   const fm = (block: string) => after((d) => edit(d, skill, (s) => `---\n${block}---\n${bare(s)}`));
   assert.deepEqual(fm("description: test-about\n\nchats: [obeya]\n"), []);
   assert.deepEqual(fm("description: a: b\ndescription: c\n"), [
@@ -424,7 +424,7 @@ test("a skill's frontmatter: plain values only, each key once, description requi
 });
 
 test("a skill with no frontmatter is refused, as tehas refuses it, and the example's own pass", () => {
-  const skill = "skills/example/SKILL.md";
+  const skill = "skills/audit/SKILL.md";
   assert.deepEqual(
     after(() => undefined),
     [],
@@ -436,13 +436,13 @@ test("a skill with no frontmatter is refused, as tehas refuses it, and the examp
 });
 
 test("a skill's body may not read as HTML, hold a setext heading or a link reference definition, and the skills fit 8192 bytes in all", () => {
-  const skill = "skills/example/SKILL.md";
+  const skill = "skills/audit/SKILL.md";
   const body = (text: string) => after((d) => edit(d, skill, (s) => `${s}\n${text}\n`));
   const html = body("Open <b>bold</b> text, a <!-- note, a </p> and <?x?>.");
   assert.equal(html.length, 1, html.join("\n"));
   assert.match(
     html[0] ?? "",
-    /^skills\/example\/SKILL\.md: line \d+: has a < before a letter, \/ ! or \?, which tehas reads as HTML; write &lt; or name the thing in braces, such as \{name\}$/,
+    /^skills\/audit\/SKILL\.md: line \d+: has a < before a letter, \/ ! or \?, which tehas reads as HTML; write &lt; or name the thing in braces, such as \{name\}$/,
   );
   assert.deepEqual(body("A 2 < 3 and a 4 <= 5 stay fine, as does {name}."), []);
   assert.match(body("A title\n=======")[0] ?? "", /is a setext heading underline; use a # heading, or leave a blank line before the rule$/);
@@ -530,10 +530,10 @@ test("a plugin other than the example that keeps an example-only block", () => {
 test("an action that is not asked for", () => {
   const p = after((d) =>
     json(d, "tehas-plugin.json", (v) => {
-      v.asks = asks(v).filter((a) => a !== "action:hello");
+      v.asks = asks(v).filter((a) => a !== "action:inspect");
     }),
   );
-  assert.deepEqual(p, ['tehas-plugin.json: actions.hello: the action "hello" is not asked for; add "action:hello" to asks']);
+  assert.deepEqual(p, ['tehas-plugin.json: actions.inspect: the action "inspect" is not asked for; add "action:inspect" to asks']);
 });
 
 test("a host call no grant covers", () => {
@@ -549,8 +549,8 @@ test("a host call no grant covers", () => {
 
 test("a skill that is missing, and one that is not well formed", () => {
   assert.deepEqual(
-    after((d) => fs.rmSync(path.join(d, "skills/example/SKILL.md"))),
-    ["tehas-plugin.json: skills[0]: skills/example/SKILL.md does not exist; write the skill file, or remove the entry"],
+    after((d) => fs.rmSync(path.join(d, "skills/audit/SKILL.md"))),
+    ["tehas-plugin.json: skills[0]: skills/audit/SKILL.md does not exist; write the skill file, or remove the entry"],
   );
   assert.deepEqual(
     after((d) => edit(d, "skills/audit/SKILL.md", (s) => s.replace(/^# /m, ""))),
@@ -680,15 +680,22 @@ test("the template reads some fields more narrowly than tehas does", () => {
       const hello = (v.views as { entry: string }[])[0];
       if (hello) hello.entry = "dist/view/hello.js";
       v.solid = "1.8.1";
-      v.skills = ["skills/example/README.md", "skills/audit/SKILL.md"];
+      v.skills = ["skills/audit/README.md", "skills/audit/SKILL.md"];
     }),
   );
-  assert.deepEqual(p, [
-    'tehas-plugin.json: views[0].entry: "dist/view/hello.js" does not match ^dist/view/[A-Za-z0-9_-]+\\.html$; a view\'s entry here is an .html page in dist/view/',
-    'tehas-plugin.json: skills[0]: "skills/example/README.md" does not match ^skills/[a-z-]{1,16}/SKILL\\.md$; a skill here is skills/<id>/SKILL.md',
-    'tehas-plugin.json: solid: "1.8.1" does not match ^2\\.[0-9]+\\.[0-9]+$; name the exact Solid 2 version, as 2.0.3',
-    "tehas-plugin.json: skills[0]: skills/example/README.md does not exist; write the skill file, or remove the entry",
-  ]);
+  // The validator reports each field's problems in its own order, so the
+  // comparison sorts both sides.
+  const sorted = (xs: string[]) => [...xs].sort();
+  assert.deepEqual(
+    sorted(p),
+    sorted([
+      'tehas-plugin.json: views[0].entry: "dist/view/hello.js" does not match ^dist/view/[A-Za-z0-9_-]+\\.html$; a view\'s entry here is an .html page in dist/view/',
+      "tehas-plugin.json: views[0].entry: dist/view/hello.js does not exist; run bin/build, or point it at the view's page in dist/view/",
+      'tehas-plugin.json: skills[0]: "skills/audit/README.md" does not match ^skills/[a-z-]{1,16}/SKILL\\.md$; a skill here is skills/<id>/SKILL.md',
+      'tehas-plugin.json: solid: "1.8.1" does not match ^2\\.[0-9]+\\.[0-9]+$; name the exact Solid 2 version, as 2.0.3',
+      "tehas-plugin.json: skills[0]: skills/audit/README.md does not exist; write the skill file, or remove the entry",
+    ]),
+  );
 });
 
 test("a view twice, an entry shared, a skill twice and a hook not asked for, as tehas refuses them", () => {
@@ -696,28 +703,32 @@ test("a view twice, an entry shared, a skill twice and a hook not asked for, as 
     json(d, "tehas-plugin.json", (v) => {
       const views = v.views as { id: string; entry: string }[];
       views.push({ ...(views[0] ?? { id: "", entry: "" }) });
-      v.skills = [...(v.skills as string[]), "skills/example/SKILL.md"];
+      v.skills = [...(v.skills as string[]), "skills/audit/SKILL.md"];
       v.hooks = [{ at: "hook:after:change.offered", entry: "dist/driver/main.js" }];
     }),
   );
-  assert.deepEqual(p, [
-    'tehas-plugin.json: views[2]: the view "hello" is there twice; give each view its own id',
-    'tehas-plugin.json: views[2]: the entry dist/view/index.html is the view "hello"\'s too; give each view its own entry',
-    "tehas-plugin.json: skills[2]: skills/example/SKILL.md is there twice; list each skill once",
-    'tehas-plugin.json: hooks[0]: the hook "hook:after:change.offered" is not asked for; add "hook:after:change.offered" to asks',
-  ]);
+  const sorted = (xs: string[]) => [...xs].sort();
+  assert.deepEqual(
+    sorted(p),
+    sorted([
+      'tehas-plugin.json: views[1]: the view "inspector" is there twice; give each view its own id',
+      'tehas-plugin.json: views[1]: the entry dist/view/index.html is the view "inspector"\'s too; give each view its own entry',
+      "tehas-plugin.json: skills[1]: skills/audit/SKILL.md is there twice; list each skill once",
+      'tehas-plugin.json: hooks[0]: the hook "hook:after:change.offered" is not asked for; add "hook:after:change.offered" to asks',
+    ]),
+  );
 });
 
 // The floating spec's grant grammar (part 1.6, schedules; part 5.5, live:).
-// The example's clock:daily@06:00 is swapped for the words under test, so
-// they start at asks[7].
+// The example's clock:daily@06:00 is swapped for the words under test;
+// the five it keeps are not schedules, so a word lands at asks[5].
 const schedule = (...words: string[]) =>
   after((d) =>
     json(d, "tehas-plugin.json", (v) => {
       v.asks = [...asks(v).filter((a) => !/^(clock|every):/.test(a)), ...words];
     }),
   );
-const at7 = (what: string, fix: string) => `tehas-plugin.json: asks[7]: ${what}; ${fix}`;
+const at5 = (what: string, fix: string) => `tehas-plugin.json: asks[5]: ${what}; ${fix}`;
 
 test("every: runs from 1m to 720h, written in its largest whole unit", () => {
   for (const w of ["every:1m", "every:5m", "every:59m", "every:90m", "every:1h", "every:6h", "every:720h"]) assert.deepEqual(schedule(w), [], w);
@@ -735,12 +746,12 @@ test("every: law 5: every:30s, every:60m, every:6, every:721h and every:0m are r
     ["every:43260m", '"every:43260m" is outside 1m to 720h', range],
     ["every:0m", '"every:0m" is outside 1m to 720h', range],
   ];
-  for (const [w, what, fix] of cases) assert.deepEqual(schedule(w), [at7(what, fix)], w);
+  for (const [w, what, fix] of cases) assert.deepEqual(schedule(w), [at5(what, fix)], w);
 });
 
 test("every: law 5: a plugin with a model grant has a floor of 1h", () => {
   const p = schedule("every:30m", "model:1000");
-  assert.ok(p.includes(at7('"every:30m" is under the 1h floor of a plugin with a model grant', "ask every:1h or longer")), p.join("\n"));
+  assert.ok(p.includes(at5('"every:30m" is under the 1h floor of a plugin with a model grant', "ask every:1h or longer")), p.join("\n"));
   assert.ok(!schedule("every:1h", "model:1000").some((x) => x.includes("floor")));
 });
 
@@ -751,7 +762,7 @@ test("clock: days are daily, or mon to sun and forward ranges; times are 24-hour
 
 test("a clock: word with a comma is refused while tehas's vocabulary refuses it", () => {
   assert.deepEqual(schedule("clock:mon-fri@06:00,18:30"), [
-    `tehas-plugin.json: asks[7]: unknown grant "clock:mon-fri@06:00,18:30"; known: ${KNOWN_GRANTS}; ask only for a known grant`,
+    `tehas-plugin.json: asks[5]: unknown grant "clock:mon-fri@06:00,18:30"; known: ${KNOWN_GRANTS}; ask only for a known grant`,
   ]);
 });
 
@@ -767,7 +778,7 @@ test("clock: law 9: clock:daily@24:00 and clock:tue-mon@06:00 are refused, as is
     ["clock:weekdays@06:00", '"clock:weekdays@06:00": "weekdays" is no day', days],
     ["clock:daily", '"clock:daily" is no clock:<days>@<times>', "write it as clock:mon-fri@06:00 (floating spec 1.6)"],
   ];
-  for (const [w, what, fix] of cases) assert.deepEqual(schedule(w), [at7(what, fix)], w);
+  for (const [w, what, fix] of cases) assert.deepEqual(schedule(w), [at5(what, fix)], w);
   assert.deepEqual(grantProblems(["clock:daily,sat@06:00"]), [{ at: 0, what: '"clock:daily,sat@06:00": "daily" is no day', fix: days }]);
 });
 

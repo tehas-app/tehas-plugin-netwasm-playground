@@ -5,12 +5,12 @@
 // module's shape.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { corpusFacts } from "#dist/driver/corpus.data.js";
 import type { Answer } from "#dist/view/inspector.model.js";
 import { fromAnswer, fromOutput, readWasm, size, unbase64 } from "#dist/view/inspector.model.js";
-import { listExports, listImports, hasNameSection } from "../scripts/netwasm/wasm-sections.mjs";
-import { corpusFacts } from "#dist/driver/corpus.data.js";
 import type { Files, Frame } from "#dist/view/source.js";
 import { connect } from "#dist/view/source.js";
+import { hasNameSection, listExports, listImports } from "../scripts/netwasm/wasm-sections.mjs";
 
 const files = (value: Files): { state: "ok"; value: Files } => ({ state: "ok", value });
 
@@ -45,12 +45,9 @@ test("answer: an inspect answer, and anything else refused", () => {
 });
 
 const MODULE = new Uint8Array([
-  0, 97, 115, 109, 1, 0, 0, 0, // magic + version
-  1, 4, 1, 96, 0, 0, // type: () -> ()
-  2, 10, 1, 3, 101, 110, 118, 5, 97, 98, 111, 114, 116, 0, 0, // import env.abort -> func
-  7, 10, 1, 6, 109, 101, 109, 111, 114, 121, 2, 0, // export memory (mem 0)
-  5, 3, 1, 0, 1, // memory 1 page
-]);
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 2, 13, 1, 3, 101, 110, 118, 5, 97, 98, 111, 114, 116, 0, 0, 3, 3, 1, 0, 1, 7, 10, 1, 6, 109, 101, 109, 111,
+  114, 121, 2, 0, 10, 4, 1, 2, 0, 11,
+]); // magic+version, type, env.abort import, memory, memory export, empty code
 
 test("the reader: a core module's sections, imports and exports", () => {
   const facts = readWasm(MODULE);
@@ -70,10 +67,10 @@ test("the reader agrees with the build's twin over every embedded fixture", () =
   for (const fact of corpusFacts) {
     if (fact.embed === null) continue;
     const bytes = unbase64(fact.embed);
-    assert.ok(bytes, fact.entry);
-    const facts = readWasm(bytes!);
-    const buildImports = listImports(bytes!).map((i) => `${i.module}.${i.name}:${i.kind}`);
-    const buildExports = listExports(bytes!);
+    if (bytes === null) throw new Error(`${fact.entry}: embed is not base64`);
+    const facts = readWasm(bytes);
+    const buildImports = listImports(bytes).map((i) => `${i.module}.${i.name}:${i.kind}`);
+    const buildExports = listExports(bytes);
     if (fact.entry === "bad-custom-section") {
       assert.notEqual(facts.error, undefined, "the malformed section must stop the reader too");
       continue;
@@ -81,7 +78,7 @@ test("the reader agrees with the build's twin over every embedded fixture", () =
     assert.equal(facts.error, undefined, `${fact.entry}: `);
     assert.deepEqual(facts.imports, buildImports, `${fact.entry}: imports`);
     assert.deepEqual(facts.exports, buildExports, `${fact.entry}: exports`);
-    assert.equal(facts.hasNameSection, hasNameSection(bytes!), `${fact.entry}: name section`);
+    assert.equal(facts.hasNameSection, hasNameSection(bytes), `${fact.entry}: name section`);
     assert.equal(facts.shape, fact.component === true ? "component" : "core", `${fact.entry}: shape`);
   }
 });

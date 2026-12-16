@@ -257,10 +257,13 @@ test("bin/build compiles a hand-written .jsx in src/view/ as it compiles a .tsx"
       path.join(dir, "src/view/hand.jsx"),
       'import { Show } from "solid-js";\nexport const Hand = () => <Show when={true}><p>hand</p></Show>;\n',
     );
-    fs.writeFileSync(path.join(dir, "src/view/hello.render.jsx"), "export const clash = () => <p />;\n");
+    fs.writeFileSync(path.join(dir, "src/view/inspector.render.jsx"), "export const clash = () => <p />;\n");
     const r = spawnSync("bash", [path.join(dir, "bin", "build")], { cwd: dir, encoding: "utf8" });
     assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.ok(r.stderr.includes("src/view/hello.render.jsx: compiles to dist/view/hello.render.js, which src/view/hello.render.tsx already makes"), r.stderr);
+    assert.ok(
+      r.stderr.includes("src/view/inspector.render.jsx: compiles to dist/view/inspector.render.js, which src/view/inspector.render.tsx already makes"),
+      r.stderr,
+    );
     assert.ok(!r.stderr.includes("hand"), r.stderr);
     const out = fs.readFileSync(path.join(dir, "dist/view/hand.js"), "utf8");
     assert.ok(!out.includes("<Show"), out);

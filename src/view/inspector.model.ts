@@ -81,7 +81,7 @@ export function fromOutput(r: Read<Files>): Step<Report | null> {
 export function fromAnswer(r: Read<unknown>): Step<Answer> {
   if (r.state === "failed") return r;
   const a = r.value as { kind?: unknown; for?: unknown; rows?: unknown } | null;
-  if (!a || a.kind !== "inspect" || typeof a.for !== "string" || !Array.isArray(a.rows)) return { state: "failed", why: "not an inspect answer" };
+  if (a === null || a.kind !== "inspect" || typeof a.for !== "string" || !Array.isArray(a.rows)) return { state: "failed", why: "not an inspect answer" };
   return { state: "ok", value: { kind: "inspect", for: a.for, rows: a.rows as Answer["rows"] } };
 }
 
@@ -103,7 +103,9 @@ export interface WasmFacts {
   error?: string;
 }
 
-const dec = new TextDecoder();
+// Fatal decoding: a name that is not valid UTF-8 is a finding, not a U+FFFD,
+// which is how wasm-tools reads it (spec 1.1, audit layer 1).
+const dec = new TextDecoder("utf-8", { fatal: true });
 
 /** A varuint from a position; null when the bytes run out or the value is absurd. */
 function varuint(bytes: Uint8Array, pos: { i: number }): number | null {
@@ -120,11 +122,16 @@ function varuint(bytes: Uint8Array, pos: { i: number }): number | null {
   }
 }
 
-/** Read one UTF-8 string; undefined on a truncated read. */
+/** Read one UTF-8 string; undefined on a truncated read or bytes that are not UTF-8. */
 function name(bytes: Uint8Array, pos: { i: number }): string | undefined {
   const len = varuint(bytes, pos);
   if (len === null || pos.i + len > bytes.length) return undefined;
-  const s = dec.decode(bytes.subarray(pos.i, pos.i + len));
+  let s: string;
+  try {
+    s = dec.decode(bytes.subarray(pos.i, pos.i + len));
+  } catch {
+    return undefined; // the fatal decoder throws; garbage is a finding, never a throw
+  }
   pos.i += len;
   return s;
 }
@@ -148,15 +155,13 @@ export function readWasm(bytes: Uint8Array): WasmFacts {
     const bodyStart = pos.i;
     const section: { id: number; size: number; name?: string } = { id, size };
     if (id === 0) {
-      // Custom section: its name is the first field; a bad name is itself the finding.
-      const save = { ...pos };
+      // Custom section: its name is the first field. A name that is not
+      // valid UTF-8 stops the reader, as it stops wasm-tools; the row's
+      // reasons carry why the driver refused it.
       const n = name(bytes, pos);
       if (n === undefined) {
-        pos.i = bodyStart + size;
-        section.name = "<malformed>";
-        facts.sections.push(section);
-        pos.i = bodyStart + size;
-        continue;
+        facts.error = "malformed custom section: its name is not valid UTF-8";
+        return facts;
       }
       section.name = n;
       if (n === "name") facts.hasNameSection = true;

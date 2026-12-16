@@ -22,7 +22,4 @@ export function parseSections(bytes: Uint8Array): Section[];
 export function listImports(bytes: Uint8Array): ImportFact[];
 export function listExports(bytes: Uint8Array): string[];
 export function hasNameSection(bytes: Uint8Array): boolean;
-export function pruneExports(
-  bytes: Uint8Array,
-  keep: (name: string) => boolean,
-): { bytes: Uint8Array; removed: number };
+export function pruneExports(bytes: Uint8Array, keep: (name: string) => boolean): { bytes: Uint8Array; removed: number };

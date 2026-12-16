@@ -130,7 +130,7 @@ export const corpusRules: CorpusRule[] = [
   },
   {
     entry: "netwasm-json",
-    what: "a document graph written by System.Text.Json's writer and read back by its DOM, compiled with the json-dom recipe (Run profile, plan core -Oz)",
+    what: "a JSON tree written by System.Text.Json's writer and read back by its DOM, compiled with the json-dom recipe (Run profile, plan core -Oz)",
     role: "component",
     expected: "refuse",
     rule: "core modules only for plugins; the world bindings a component carries (wasi:cli/run) are exactly what the core-modules rule keeps out of a plugin's surface",
@@ -146,7 +146,7 @@ export const corpusRules: CorpusRule[] = [
   },
   {
     entry: "netwasm-hashing",
-    what: "CRC32.HashToUInt32 over \"123456789\", the same hash the playground's crc32 computes over its xorshift stream",
+    what: 'CRC32.HashToUInt32 over "123456789", the same hash the playground\'s crc32 computes over its xorshift stream',
     role: "component",
     expected: "refuse",
     rule: "core modules only for plugins; kept in the Run profile (no final wasm-opt) so its shape is what the toolchain emitted",

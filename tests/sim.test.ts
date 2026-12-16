@@ -106,7 +106,7 @@ test("every stub value carries the test marker", async () => {
   assert.ok(g);
   assert.match(g.for, /^test-user-[0-9a-f]{4}$/);
   const n = parts(await play(load("no-identity"), 3)).answer;
-  assert.ok(n && n.for.startsWith("not available"), "without the grant the answer says what it needs");
+  assert.ok(n?.for.startsWith("not available"), "without the grant the answer says what it needs");
 });
 
 for (const [route, page] of [["", "index.html"]] as const) {

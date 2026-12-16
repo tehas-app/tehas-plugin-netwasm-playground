@@ -25,7 +25,7 @@ function mapArgument(argument) {
 }
 
 /** Run one tool stage: args reference /netwasm-link paths; files keyed flat. */
-async function runStage(host, plan, stage, files) {
+async function runStage(host, stage, files) {
   if (!stage || typeof stage.ToolId !== "string" || !Array.isArray(stage.Arguments)) {
     throw Error("Invalid core link tool stage");
   }
@@ -77,13 +77,10 @@ export async function executeCoreLink(plan, inputs, host) {
     }
     files.set(module.OutputPath, await host.text(module.Text));
   }
-  await runStage(host, plan, plan.Merge, files);
-  const pruned = await host.pruneExports(
-    read(files, plan.ExportPruning.InputPath),
-    plan.ExportPruning.Prefix,
-  );
+  await runStage(host, plan.Merge, files);
+  const pruned = await host.pruneExports(read(files, plan.ExportPruning.InputPath), plan.ExportPruning.Prefix);
   files.set(plan.ExportPruning.OutputPath, pruned);
-  await runStage(host, plan, plan.Optimization, files);
+  await runStage(host, plan.Optimization, files);
   for (const path of plan.CleanupPaths ?? []) files.delete(path);
   return files;
 }

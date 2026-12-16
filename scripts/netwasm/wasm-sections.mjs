@@ -4,7 +4,8 @@
 // stage of the v0.2.5 plan, and by corpus tooling for import/export facts.
 
 function readVaruint(bytes, state) {
-  let value = 0, shift = 0;
+  let value = 0,
+    shift = 0;
   for (;;) {
     const byte = bytes[state.pos++];
     if (byte === undefined) throw Error("truncated varuint in wasm module");
@@ -17,11 +18,12 @@ function readVaruint(bytes, state) {
 
 function writeVaruint(value) {
   const out = [];
+  let v = value;
   for (;;) {
-    const byte = value & 0x7f;
-    value = Math.floor(value / 128);
-    out.push(byte | (value > 0 ? 0x80 : 0));
-    if (value === 0) return Uint8Array.from(out);
+    const byte = v & 0x7f;
+    v = Math.floor(v / 128);
+    out.push(byte | (v > 0 ? 0x80 : 0));
+    if (v === 0) return Uint8Array.from(out);
   }
 }
 
@@ -157,7 +159,11 @@ export function pruneExports(bytes, keep) {
 
 function varuintSize(value) {
   let size = 1;
-  while (value >= 128) { value = Math.floor(value / 128); size += 1; }
+  let v = value;
+  while (v >= 128) {
+    v = Math.floor(v / 128);
+    size += 1;
+  }
   return size;
 }
 
@@ -165,6 +171,9 @@ function concat(parts) {
   const total = parts.reduce((sum, p) => sum + p.length, 0);
   const out = new Uint8Array(total);
   let pos = 0;
-  for (const part of parts) { out.set(part, pos); pos += part.length; }
+  for (const part of parts) {
+    out.set(part, pos);
+    pos += part.length;
+  }
   return out;
 }

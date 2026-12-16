@@ -4,7 +4,5 @@
     "login": null
   },
   "backend": "up",
-  "expect": [
-    "table"
-  ]
+  "expect": ["table"]
 }

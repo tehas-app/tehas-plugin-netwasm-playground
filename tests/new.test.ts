@@ -21,8 +21,8 @@ test("bin/new renames the copy, resets it, and refuses a second run", () => {
     assert.deepEqual([pkg.name, pkg.version], ["tehas-plugin-weather", "0.0.0"]);
     const m = JSON.parse(read(dir, "tehas-plugin.json")) as { name: string; label: string };
     assert.deepEqual([m.name, m.label], ["weather", "Weather"]);
-    assert.match(read(dir, "src/view/index.html"), /<title>Weather<\/title>[\s\S]*<plugin-weather>/);
-    assert.match(read(dir, "dist/view/inspector.js"), /"plugin-weather"/);
+    assert.match(read(dir, "src/view/index.html"), /<title>Weather<\/title>[\s\S]*<plugin-weather-inspector>/);
+    assert.match(read(dir, "dist/view/inspector.js"), /"plugin-weather-inspector"/);
     assert.match(read(dir, "README.md"), /^# tehas-plugin-weather\n/);
     assert.doesNotMatch(read(dir, "README.md"), /example-only|connectivity check for a new factory/);
     assert.equal(read(dir, "CHANGELOG.md"), "# Changelog\n\n## Unreleased\n");
@@ -67,27 +67,20 @@ test("the audit skill's path: bin/new, then bin/validate says ready, with nothin
   }
 });
 
-test("bin/new --no-wasm removes the WebAssembly part and rust, and the plugin still validates", { skip: nested && "inside bin/validate" }, () => {
+test("bin/new --no-wasm is refused: here the WebAssembly part is the plugin", { skip: nested && "inside bin/validate" }, () => {
+  // The template ships wasm as an optional part. This plugin is its
+  // WebAssembly part: the inspector exists to read wasm, so there is no
+  // wasm-less plugin to validate. bin/new says so instead of pretending.
   const dir = copyTree();
   try {
     linkTools(dir);
     gitInit(dir);
     const r = sh(dir, "bin/new", ["plain", "--no-wasm"]);
-    assert.equal(r.status, 0, r.out + r.err);
-    assert.match(r.out, /the WebAssembly part out: src\/wasm\/score\//);
-    for (const f of ["src/wasm", "dist/wasm", "src/driver/score.ts", "tests/wasm.test.ts"]) assert.ok(!fs.existsSync(path.join(dir, f)), f);
-    assert.doesNotMatch(read(dir, ".tehas/tehas.toml"), /rust/);
-    assert.doesNotMatch(read(dir, "src/driver/main.ts"), /score|part: wasm/);
-    assert.ok(!("wasm" in (JSON.parse(read(dir, "tehas-plugin.json")) as object)), "no wasm field");
-    for (const f of ["README.md", "AGENTS.md"]) {
-      assert.doesNotMatch(read(dir, f), /part: wasm|WebAssembly route|scores each note|--no-wasm. removes/, f);
-    }
-    // The architecture test reads git's tracked files, and from v3 a tracked
-    // .rs file asks for rs-escape: the removal is staged, as the new
-    // plugin's first commit takes it.
-    assert.equal(sh(dir, "git", ["add", "-A"]).status, 0);
-    const v = sh(dir, "bin/validate");
-    assert.equal(lastLine(v.out), "ready", v.out + v.err);
+    assert.equal(r.status, 1, r.out + r.err);
+    assert.match(r.err, /--no-wasm does not apply/);
+    // Nothing was changed: the copy is still the template, wasm and all.
+    assert.ok(fs.existsSync(path.join(dir, "src/wasm/playground/src/lib.rs")), "the crate stays");
+    assert.ok("wasm" in (JSON.parse(read(dir, "tehas-plugin.json")) as object), "the wasm field stays");
   } finally {
     remove(dir);
   }

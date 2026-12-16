@@ -4,7 +4,5 @@
     "login": "test-user-{hex4}"
   },
   "backend": "up",
-  "expect": [
-    "table"
-  ]
+  "expect": ["table"]
 }

@@ -1,9 +1,10 @@
 // The driver's verbs, as pure functions over the generated facts and the
 // hand table: `modules`, `info`, `explain`. main.ts wires them to triggers
 // and is the only driver file that touches the host.
+
+import { COMPONENT_MAX, type Inspection, inspect, MODULE_MAX } from "./audit.js";
+import { type CorpusFact, corpusFacts } from "./corpus.data.js";
 import { corpusRules, ruleFor } from "./corpus.js";
-import { inspect, MODULE_MAX, COMPONENT_MAX, type Inspection } from "./audit.js";
-import { corpusFacts, type CorpusFact } from "./corpus.data.js";
 
 /** What `modules` answers: every row, measured and judged, in manifest order. */
 export interface ModulesReport {
@@ -95,7 +96,5 @@ export function explainAll(): Explanation[] {
 
 /** The small fixtures' bytes, base64, for the view's in-browser parser. */
 export function embeds(): { entry: string; base64: string }[] {
-  return corpusFacts
-    .filter((f): f is CorpusFact & { embed: string } => typeof f.embed === "string")
-    .map((f) => ({ entry: f.entry, base64: f.embed }));
+  return corpusFacts.filter((f): f is CorpusFact & { embed: string } => typeof f.embed === "string").map((f) => ({ entry: f.entry, base64: f.embed }));
 }

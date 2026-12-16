@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import type { Plan } from "../sim/gate.ts";
 import { corpusFacts } from "#dist/driver/corpus.data.js";
+import type { Plan } from "../sim/gate.ts";
 import { root } from "../sim/root.ts";
 import { type Browser, type Frame, launch, withView } from "./browser.ts";
 
@@ -19,8 +19,14 @@ before(async () => {
 });
 after(() => browser.close());
 
+const factOf = (entry: string) => {
+  const fact = corpusFacts.find((f) => f.entry === entry);
+  if (!fact) throw new Error(`no fixture `);
+  return fact;
+};
+
 const rowOf = (entry: string, verdict: "accept" | "refuse" = "accept") => {
-  const fact = corpusFacts.find((f) => f.entry === entry)!;
+  const fact = factOf(entry);
   return {
     entry,
     file: fact.file,
@@ -36,7 +42,7 @@ const rowOf = (entry: string, verdict: "accept" | "refuse" = "accept") => {
   };
 };
 
-const abort = corpusFacts.find((f) => f.entry === "abort-only")!;
+const abort = factOf("abort-only");
 const report = {
   spec: "2.0.0-r14",
   totalBytes: 4096,
@@ -54,14 +60,12 @@ const table = (view: Frame) => view.waitForSelector(".corpus-table");
 test("the table lists every row with its verdict, over the host's port", async () => {
   await withView(browser, plan, async (view, errors) => {
     await table(view);
-    assert.deepEqual(
-      await view.$$eval(".corpus-table tbody tr .entry-name", (ts) => ts.map((t) => t.textContent)),
-      ["playground", "abort-only", "wasi-not-null"],
-    );
-    assert.deepEqual(
-      await view.$$eval(".corpus-table tbody tr td:nth-child(3)", (ts) => ts.map((t) => t.textContent)),
-      ["accept", "accept", "refuse"],
-    );
+    assert.deepEqual(await view.$$eval(".corpus-table tbody tr .entry-name", (ts) => ts.map((t) => t.textContent)), [
+      "playground",
+      "abort-only",
+      "wasi-not-null",
+    ]);
+    assert.deepEqual(await view.$$eval(".corpus-table tbody tr td:nth-child(3)", (ts) => ts.map((t) => t.textContent)), ["accept", "accept", "refuse"]);
     assert.equal(await view.textContent(".inspector-summary"), "3 modules, 4.0 KiB of a 24.00 MiB corpus budget · spec 2.0.0-r14");
     assert.deepEqual(errors, []);
   });
@@ -84,14 +88,14 @@ test("the down state names the host's reason", async () => {
 test("a row opens its detail: the rule, the reasons, and the bytes parsed in the frame", async () => {
   await withView(browser, plan, async (view) => {
     await table(view);
-    await view.click('.corpus-table tbody tr:nth-child(3)');
+    await view.click(".corpus-table tbody tr:nth-child(3)");
     assert.equal(await view.textContent(".detail h2"), "wasi-not-null");
     assert.match((await view.textContent(".detail-rule")) ?? "", /test rule/);
     assert.match((await view.textContent(".detail-spec")) ?? "", /test spec/);
     assert.deepEqual(await view.$$eval(".detail-reasons li", (lis) => lis.map((l) => l.textContent)), ["test: the rule fires"]);
     // The accepted module ships its bytes: the frame parses them itself.
-    await view.click('.corpus-table tbody tr:nth-child(2)');
-    assert.match((await view.textContent(".facts dd")) ?? "", /core, \d+ sections, 1 imports, 1 exports/);
+    await view.click(".corpus-table tbody tr:nth-child(2)");
+    assert.match((await view.textContent(".facts dd")) ?? "", /core, 7 sections, 1 imports, 3 exports/);
     assert.deepEqual(await view.textContent(".facts-list"), "env.abort:func");
   });
 });
@@ -101,7 +105,7 @@ test("a row without bytes says so, with the sha prefix", async () => {
     await table(view);
     await view.click(".corpus-table tbody tr:nth-child(1)");
     assert.match((await view.textContent(".facts-none")) ?? "", /bytes stay at the build/);
-    assert.match((await view.textContent(".facts-none")) ?? "", new RegExp(`sha256 ${corpusFacts.find((f) => f.entry === "playground")!.sha256.slice(0, 12)}`));
+    assert.match((await view.textContent(".facts-none")) ?? "", new RegExp(`sha256 ${factOf("playground").sha256.slice(0, 12)}`));
   });
 });
 
@@ -110,15 +114,12 @@ test("the press reads the corpus aloud: the answer line counts the agreements", 
     await table(view);
     await view.click(".inspect-button");
     await view.waitForSelector(".inspector-answer");
-    assert.equal(
-      await view.textContent(".inspector-answer"),
-      "the driver read the corpus aloud for test-user-7f3a: 3/3 rows agree with their rule table",
-    );
+    assert.equal(await view.textContent(".inspector-answer"), "the driver read the corpus aloud for test-user-7f3a: 3/3 rows agree with their rule table");
   });
 });
 
 test("the frame parses the shipped bytes, not a faked number: the shared-memory shape is seen as shared", async () => {
-  const shared = corpusFacts.find((f) => f.entry === "shared-memory")!;
+  const shared = factOf("shared-memory");
   assert.ok(shared.embed, "the shared fixture is small enough to ship");
   const withShared: Plan = {
     output: {

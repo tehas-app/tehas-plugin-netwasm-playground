@@ -14,8 +14,8 @@
 //
 // exit: nonzero when the worker module fails to load.
 import { readFile } from "node:fs/promises";
-import { parentPort } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
+import { parentPort } from "node:worker_threads";
 
 const workerPath = process.env.NETWASM_WORKER;
 const assetRootPath = process.env.NETWASM_ASSET_ROOT;

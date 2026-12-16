@@ -58,12 +58,13 @@ pub extern "C" fn crc32(len: u32, seed: u32) -> u32 {
 /// memory is a scratch space the host owns, not a channel out.
 #[unsafe(no_mangle)]
 pub extern "C" fn crc32_of(offset: u32, len: u32) -> u32 {
-    let base = core::ptr::addr_of_mut!(HEAP) as *const u8;
     let mut crc = !0u32;
     let mut i = 0u32;
     while i < len {
-        // The host bounds the copy; the loop below only reads what it gave.
-        let mut byte = unsafe { *base.add((offset + i) as usize) };
+        // copyIn writes at the linear address the host names; this reads
+        // exactly those bytes. The host bounds the copy; the loop only
+        // reads what it gave.
+        let mut byte = unsafe { *(((offset + i) as usize) as *const u8) };
         let mut bit = 0;
         while bit < 8 {
             let mix = (crc ^ u32::from(byte)) & 1;

@@ -11,15 +11,15 @@
 // sections, imports and exports.
 
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { corpusRules } from "#dist/driver/corpus.js";
-import { corpusFacts, type CorpusFact } from "#dist/driver/corpus.data.js";
 import { COMPONENT_MAX, inspect, MODULE_MAX, vet } from "#dist/driver/audit.js";
-import { listExports, listImports, hasNameSection, parseSections } from "../scripts/netwasm/wasm-sections.mjs";
+import { type CorpusFact, corpusFacts } from "#dist/driver/corpus.data.js";
+import { corpusRules } from "#dist/driver/corpus.js";
+import { hasNameSection, listExports, listImports, parseSections } from "../scripts/netwasm/wasm-sections.mjs";
 import { root } from "../sim/root.ts";
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "tehas-plugin.json"), "utf8")) as {
@@ -40,11 +40,7 @@ test("every manifest wasm entry has a fact row, and vice versa", () => {
   const listed = Object.keys(manifest.wasm).sort();
   const rows = corpusFacts.map((f) => f.entry).sort();
   assert.deepEqual(rows, listed, "corpus.data.ts matches the manifest");
-  assert.deepEqual(
-    corpusRules.map((r) => r.entry).sort(),
-    listed,
-    "the rule table covers every entry, and nothing else",
-  );
+  assert.deepEqual(corpusRules.map((r) => r.entry).sort(), listed, "the rule table covers every entry, and nothing else");
 });
 
 test("every sha256 matches its pin, and every size matches its record", () => {
@@ -75,7 +71,9 @@ test("the reader's facts match the bytes: imports, exports, memory, name section
       assert.ok(fact.parseError !== undefined || !validateOk(fact.file), `${fact.entry}: unreadable but unrecorded: ${String(e)}`);
       continue;
     }
-    const imports = listImports(bytes).map((i) => (i.kind === "memory" ? `${i.module}.${i.name}:${i.kind}${i.shared ? ":shared" : ""}` : `${i.module}.${i.name}:${i.kind}`));
+    const imports = listImports(bytes).map((i) =>
+      i.kind === "memory" ? `${i.module}.${i.name}:${i.kind}${i.shared ? ":shared" : ""}` : `${i.module}.${i.name}:${i.kind}`,
+    );
     assert.deepEqual(fact.imports, imports, `${fact.entry}: imports`);
     assert.deepEqual(fact.exports, listExports(bytes), `${fact.entry}: exports`);
     assert.equal(fact.nameSection, hasNameSection(bytes), `${fact.entry}: name section`);
@@ -87,13 +85,18 @@ test("the reader's facts match the bytes: imports, exports, memory, name section
   }
 });
 
+/** One row's facts, by entry name; the bijection test above makes this total. */
+function factFor(entry: string): CorpusFact {
+  const fact = corpusFacts.find((f) => f.entry === entry);
+  if (fact === undefined) throw new Error(`${entry}: no facts row`);
+  return fact;
+}
+
 test("every expected verdict agrees with the audit, and the table adds up", () => {
   let accepted = 0;
   let refused = 0;
   for (const rule of corpusRules) {
-    const fact = corpusFacts.find((f) => f.entry === rule.entry);
-    assert.ok(fact, `${rule.entry}: no facts`);
-    const row = inspect(fact!, rule);
+    const row = inspect(factFor(rule.entry), rule);
     assert.equal(row.verdict, rule.expected, `${rule.entry}: the audit says ${row.verdict}, the table expects ${rule.expected}: ${row.reasons.join(" | ")}`);
     assert.ok(row.agrees);
     if (row.verdict === "accept") accepted += 1;
@@ -103,34 +106,33 @@ test("every expected verdict agrees with the audit, and the table adds up", () =
 });
 
 test("the refusal shapes are refused for the rule they name", () => {
-  const byEntry = new Map(corpusFacts.map((f) => [f.entry, f]));
-  const reasons = (entry: string) => vet(byEntry.get(entry)!).reasons.join(" | ");
+  const reasons = (entry: string) => vet(factFor(entry)).reasons.join(" | ");
   assert.match(reasons("wasi-not-null"), /wasi_snapshot_preview1\./);
   assert.match(reasons("wasi-not-null"), /preopens, no sockets/);
   assert.match(reasons("shared-memory"), /shared imported memory/);
   assert.match(reasons("stripped-name"), /name section/);
-  assert.match(reasons("bad-custom-section"), /cannot even be read|does not validate/);
+  assert.match(reasons("bad-custom-section"), /wasm-tools does not accept/);
   assert.match(reasons("huge-imports"), /2000|outside the allowed list/);
-  assert.match(reasons("deep-types"), /does not validate|cannot even be read/);
+  assert.match(reasons("deep-types"), /wasm-tools does not accept/);
   assert.match(reasons("precompiled-cwasm"), /H5: precompiled code/);
   for (const entry of ["netwasm-hello", "netwasm-linq", "netwasm-regex", "netwasm-json", "netwasm-generated", "netwasm-hashing"]) {
     assert.match(reasons(entry), /core modules only for plugins/);
   }
-  assert.match(reasons("netwasm-linq"), /8 MiB per-module cap/);
+  assert.match(reasons("netwasm-generated"), /8 MiB per-module cap/);
 });
 
 test("the accepted shapes are accepted for being clean: the purest module imports nothing", () => {
-  const playground = corpusFacts.find((f) => f.entry === "playground")!;
+  const playground = factFor("playground");
   assert.deepEqual(playground.imports, []);
   assert.ok(playground.nameSection);
   assert.deepEqual(vet(playground).reasons, []);
-  const abortOnly = corpusFacts.find((f) => f.entry === "abort-only")!;
+  const abortOnly = factFor("abort-only");
   assert.deepEqual(abortOnly.imports, ["env.abort:func"]);
   assert.equal(vet(abortOnly).verdict, "accept");
 });
 
 test("the big component sits in its 8-12 MiB band, under COMPONENT_MAX, over the module cap", () => {
-  const band = corpusFacts.find((f) => f.entry === "netwasm-generated")!;
+  const band = factFor("netwasm-generated");
   assert.ok(band.component, "the band fixture is a real component");
   assert.ok(
     band.bytes >= 8 * 1048576 && band.bytes <= 12 * 1048576,

@@ -27,6 +27,7 @@ export function withoutPart(text: string, part: string): string {
 export function make(root: string, name: string, noWasm = false): string[] {
   if (!NAME.test(name) || name === "example")
     throw new Error(`the name must be 1 to 12 lowercase letters and digits, starting with a letter, and not "example": ${name}`);
+  if (noWasm) throw new Error("this plugin is its WebAssembly part: the inspector exists to read wasm, so --no-wasm does not apply here");
   const file = (f: string) => path.join(root, f);
   const read = (f: string) => fs.readFileSync(file(f), "utf8");
   const write = (f: string, s: string) => fs.writeFileSync(file(f), s);
@@ -57,7 +58,7 @@ export function make(root: string, name: string, noWasm = false): string[] {
   write("tehas-plugin.json", `${JSON.stringify(manifest, null, 2)}\n`);
   done.push("tehas-plugin.json: name and label");
 
-  for (const f of ["src/view/index.html", "src/view/notes.html", "src/view/hello.ts", "src/view/notes.ts"]) {
+  for (const f of ["src/view/index.html", "src/view/inspector.ts"]) {
     write(f, read(f).replaceAll("plugin-example", `plugin-${name}`).replace("<title>NetWasm Playground</title>", `<title>${label}</title>`));
   }
   done.push("src/view/: the elements and the title");
@@ -82,37 +83,6 @@ export function make(root: string, name: string, noWasm = false): string[] {
   fs.rmSync(file("tests/new.test.ts"), { force: true });
   done.push("tests/new.test.ts: out, with the template");
 
-  if (noWasm) {
-    for (const f of ["src/wasm", "dist/wasm", "src/driver/score.ts", "tests/wasm.test.ts"]) fs.rmSync(file(f), { recursive: true, force: true });
-    write(
-      "src/driver/main.ts",
-      read("src/driver/main.ts")
-        .split("\n")
-        .filter((l) => !l.includes("// part: wasm"))
-        .join("\n")
-        .replace(/(import \{[^}]*?), wasm( \} from "tehas")/, "$1$2"),
-    );
-    const m = JSON.parse(read("tehas-plugin.json")) as Record<string, unknown>;
-    delete m.wasm;
-    write("tehas-plugin.json", `${JSON.stringify(m, null, 2)}\n`);
-    write(
-      ".tehas/tehas.toml",
-      read(".tehas/tehas.toml")
-        .replace(/^# standard allows\..*\n(#.*\n)*/m, "# standard allows. List only the ones the repository uses.\n")
-        .replace(/^rust = .*\n/m, ""),
-    );
-    for (const f of ["README.md", "AGENTS.md"]) write(f, withoutPart(read(f), "wasm"));
-    // Its checks go too, so none is left checking files that are gone.
-    write(
-      ".tehas/architecture.toml",
-      read(".tehas/architecture.toml")
-        .replace(/\[\[check\]\]\nid = "rs-escape"\n(?:.+\n)*?\n/, "")
-        .replace('"src/driver/score.ts", ', ""),
-    );
-    done.push(
-      "the WebAssembly part out: src/wasm/score/, dist/wasm/, src/driver/score.ts, its test, rust in .tehas/tehas.toml, and its text in README.md and AGENTS.md",
-    );
-  }
   return done;
 }
 

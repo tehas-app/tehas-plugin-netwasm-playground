@@ -5,8 +5,9 @@
 //
 // It quotes the same spec as corpus.ts: docs/specs/2026-11-25-plugins-2.0.0-
 // operator.md, part 1.1 and H5.
-import { PURE_IMPORTS, WASI_MODULE, type CorpusRule } from "./corpus.js";
+
 import type { CorpusFact } from "./corpus.data.js";
+import { type CorpusRule, PURE_IMPORTS, WASI_MODULE } from "./corpus.js";
 
 /** 8 MiB per module (spec 1.1). */
 export const MODULE_MAX = 8 * 1048576;
@@ -50,7 +51,9 @@ export function vet(fact: CorpusFact): Verdict {
   if (fact.component === true) {
     refuse("core modules only for plugins: a WASI component belongs to the adapter tier (the 16 MiB COMPONENT_MAX budget is an adapter rule)");
     if (fact.bytes > MODULE_MAX) {
-      refuse(`over the 8 MiB per-module cap (${(fact.bytes / 1048576).toFixed(2)} MiB)${fact.bytes > COMPONENT_MAX ? ` and past the 16 MiB COMPONENT_MAX budget (${(fact.bytes / 1048576).toFixed(2)} MiB)` : ""}`);
+      refuse(
+        `over the 8 MiB per-module cap (${(fact.bytes / 1048576).toFixed(2)} MiB)${fact.bytes > COMPONENT_MAX ? ` and past the 16 MiB COMPONENT_MAX budget (${(fact.bytes / 1048576).toFixed(2)} MiB)` : ""}`,
+      );
     }
   } else if (fact.bytes > MODULE_MAX) {
     refuse(`over the 8 MiB per-module cap (${(fact.bytes / 1048576).toFixed(2)} MiB)`);

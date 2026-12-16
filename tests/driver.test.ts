@@ -14,11 +14,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { beforeEach, test } from "node:test";
-import { run } from "#dist/driver/main.js";
-import { lookUp, UNAVAILABLE } from "#dist/driver/identity.js";
-import { random } from "../sim/stub/random.ts";
-import { stand } from "../sim/stub/state.ts";
 import { corpusFacts } from "#dist/driver/corpus.data.js";
+import { lookUp, UNAVAILABLE } from "#dist/driver/identity.js";
+import { run } from "#dist/driver/main.js";
+import { stand } from "../sim/stub/state.ts";
 import { go, tagged } from "./ctx.ts";
 
 const names = (entries: { path: string }[]) => entries.map((e) => e.path);
@@ -29,15 +28,24 @@ beforeEach(() => stand.reset());
 test("the login hop answers a clear reason, never a crash", () => {
   assert.deepEqual(lookUp(undefined), { state: "unavailable", why: UNAVAILABLE });
   assert.match(UNAVAILABLE, /^not available: needs the grant viewer:login/);
-  assert.deepEqual(lookUp(() => null), { state: "failed", why: "tehas knows no signed-in user" });
-  assert.deepEqual(lookUp(() => "<b>test-user</b>"), { state: "failed", why: "tehas answered something that is not a login" });
+  assert.deepEqual(
+    lookUp(() => null),
+    { state: "failed", why: "tehas knows no signed-in user" },
+  );
+  assert.deepEqual(
+    lookUp(() => "<b>test-user</b>"),
+    { state: "failed", why: "tehas answered something that is not a login" },
+  );
   assert.deepEqual(
     lookUp(() => {
       throw new Error("test-error: connection refused");
     }),
     { state: "failed", why: "tehas did not answer: test-error: connection refused" },
   );
-  assert.deepEqual(lookUp(() => "test-user-7f3a"), { state: "ok", login: "test-user-7f3a" });
+  assert.deepEqual(
+    lookUp(() => "test-user-7f3a"),
+    { state: "ok", login: "test-user-7f3a" },
+  );
 });
 
 test("a run by hand writes the corpus report to /out/corpus.json and logs one line", () => {
@@ -77,7 +85,10 @@ test("a press answers the corpus read aloud and keeps only who-and-when", () => 
   const answer = go({ trigger: "press", viewer: { login: "test-user-7f3a" } }) as { kind: string; rows: { entry: string; agrees: boolean }[] };
   assert.equal(answer.kind, "inspect");
   assert.equal(answer.rows.length, corpusFacts.length);
-  assert.ok(answer.rows.every((r) => r.agrees), "every row's verdict agrees with its rule");
+  assert.ok(
+    answer.rows.every((r) => r.agrees),
+    "every row's verdict agrees with its rule",
+  );
   const stamp = JSON.parse(text("/state/last-inspect.json")) as { trigger: string; who: string };
   assert.equal(stamp.trigger, "press");
   assert.equal(stamp.who, "test-user-7f3a");

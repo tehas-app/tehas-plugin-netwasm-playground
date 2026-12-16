@@ -9,8 +9,18 @@
 import { render } from "@solidjs/web";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
-  fromAnswer, fromOutput, INSPECT, readWasm, size, unbase64, waiting,
-  type Answer, type Report, type Row, type Step, type WasmFacts,
+  type Answer,
+  fromAnswer,
+  fromOutput,
+  INSPECT,
+  type Report,
+  type Row,
+  readWasm,
+  type Step,
+  size,
+  unbase64,
+  type WasmFacts,
+  waiting,
 } from "./inspector.model.js";
 import { connect } from "./source.js";
 
@@ -20,7 +30,11 @@ function factsOf(report: Report, entry: string): { facts: WasmFacts; note?: stri
   const embed = report.embeds?.find((e) => e.entry === entry);
   if (!embed) return null;
   const bytes = unbase64(embed.base64);
-  if (bytes === null) return { facts: { shape: "not-wasm", sections: [], imports: [], exports: [], sharedMemoryImport: false, hasNameSection: false }, note: "the payload was no base64" };
+  if (bytes === null)
+    return {
+      facts: { shape: "not-wasm", sections: [], imports: [], exports: [], sharedMemoryImport: false, hasNameSection: false },
+      note: "the payload was no base64",
+    };
   return { facts: readWasm(bytes) };
 }
 
@@ -44,7 +58,7 @@ function Inspector(props: { seen: () => Seen; onPick: (entry: string) => void; o
   const picked = createMemo(() => {
     const r = report();
     const name = props.seen().picked;
-    return r && name ? r.rows.find((row) => row.entry === name) ?? null : null;
+    return r && name ? (r.rows.find((row) => row.entry === name) ?? null) : null;
   });
   const pickedFacts = createMemo(() => {
     const r = report();
@@ -65,8 +79,7 @@ function Inspector(props: { seen: () => Seen; onPick: (entry: string) => void; o
         <Show when={said()} keyed>
           {(a) => (
             <p class="inspector-answer">
-              the driver read the corpus aloud for {a.for}: {a.rows.filter((x) => x.agrees).length}/
-              {a.rows.length} rows agree with their rule table
+              the driver read the corpus aloud for {a.for}: {a.rows.filter((x) => x.agrees).length}/{a.rows.length} rows agree with their rule table
             </p>
           )}
         </Show>
@@ -77,13 +90,7 @@ function Inspector(props: { seen: () => Seen; onPick: (entry: string) => void; o
       <Show
         when={report()}
         keyed
-        fallback={
-          <p class="inspector-empty">
-            {failedWhy() !== null
-              ? `the host could not answer: ${failedWhy()}`
-              : "waiting for the host's last run…"}
-          </p>
-        }
+        fallback={<p class="inspector-empty">{failedWhy() !== null ? `the host could not answer: ${failedWhy()}` : "waiting for the host's last run…"}</p>}
       >
         {(r) => (
           <div class="inspector-grid">
@@ -135,11 +142,17 @@ function Inspector(props: { seen: () => Seen; onPick: (entry: string) => void; o
                         </dd>
                         <Show when={facts.imports.length > 0}>
                           <dt>imports</dt>
-                          <dd class="facts-list">{facts.imports.slice(0, 12).join(", ")}{facts.imports.length > 12 ? `, +${facts.imports.length - 12} more` : ""}</dd>
+                          <dd class="facts-list">
+                            {facts.imports.slice(0, 12).join(", ")}
+                            {facts.imports.length > 12 ? `, +${facts.imports.length - 12} more` : ""}
+                          </dd>
                         </Show>
                         <Show when={facts.exports.length > 0}>
                           <dt>exports</dt>
-                          <dd class="facts-list">{facts.exports.slice(0, 12).join(", ")}{facts.exports.length > 12 ? `, +${facts.exports.length - 12} more` : ""}</dd>
+                          <dd class="facts-list">
+                            {facts.exports.slice(0, 12).join(", ")}
+                            {facts.exports.length > 12 ? `, +${facts.exports.length - 12} more` : ""}
+                          </dd>
                         </Show>
                         <dt>shared memory import</dt>
                         <dd>{facts.sharedMemoryImport ? "yes — refused shape" : "no"}</dd>

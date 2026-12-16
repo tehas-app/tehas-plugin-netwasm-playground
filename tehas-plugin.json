@@ -61,7 +61,7 @@
   },
   "bad-custom-section": {
    "path": "dist/wasm/bad-custom-section.wasm",
-   "source": "src/wasm/bad-custom-section/",
+   "source": "src/wasm/stripped-name/",
    "recipe": "scripts/make-corpus.mjs: splice a custom section whose name is the single byte 0xFF (invalid UTF-8) onto the stripped-name.wasm bytes; hand-authored bytes teach the malformed case"
   },
   "huge-imports": {
@@ -76,7 +76,7 @@
   },
   "precompiled-cwasm": {
    "path": "dist/wasm/precompiled.cwasm",
-   "source": "src/wasm/precompiled/",
+   "source": "src/wasm/stripped-name/",
    "recipe": "scripts/make-corpus.mjs: copy of a small compiled module with wasmtime.precompiled markers; a .cwasm in dist/ is refused at vetting (H5), so the file is data, never a module entry"
   },
   "netwasm-hello": {

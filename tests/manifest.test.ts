@@ -277,10 +277,10 @@ test("a label, an action's label, a library's version and solid are one line wit
   assert.deepEqual(
     problems(
       example((m) => {
-        ((m.actions as Obj).hello as Obj).label = "Say\thello";
+        ((m.actions as Obj).inspect as Obj).label = "Say\thello";
       }),
     ),
-    [line("actions.hello.label")],
+    [line("actions.inspect.label")],
   );
   assert.deepEqual(
     problems(

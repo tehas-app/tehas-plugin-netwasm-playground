@@ -58,8 +58,7 @@ const index = JSON.parse(readFileSync(path.join(toolchainRoot, "index.json"), "u
 const contentDir = path.join(toolchainRoot, index.id);
 const manifestPath = path.join(contentDir, "asset-manifest.json");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-if (!/^[a-f0-9]{64}$/.test(index.id) || !/^[a-f0-9]{64}$/.test(index.manifestSha256) ||
-    sha(readFileSync(manifestPath)) !== index.manifestSha256) {
+if (!/^[a-f0-9]{64}$/.test(index.id) || !/^[a-f0-9]{64}$/.test(index.manifestSha256) || sha(readFileSync(manifestPath)) !== index.manifestSha256) {
   console.error("netwasm: toolchain index or manifest hash mismatch");
   process.exit(78);
 }
@@ -71,7 +70,11 @@ const sortDeep = (v) =>
   Array.isArray(v)
     ? v.map(sortDeep)
     : v && typeof v === "object"
-      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortDeep(v[k])]))
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, sortDeep(v[k])]),
+        )
       : v;
 const encoded = (v) => `${JSON.stringify(sortDeep(v), undefined, 2)}\n`;
 const identity = { schemaVersion: manifest.schemaVersion, pins: manifest.pins, assets: manifest.assets, bundles: manifest.bundles };
@@ -106,9 +109,7 @@ async function loadAsset(name) {
   const entry = manifest.assets[name];
   if (!entry || !/^[a-f0-9]{64}$/.test(entry.sha256)) throw new Error(`Invalid tool asset receipt: ${name}`);
   const bytes =
-    entry.bundle !== undefined
-      ? bundleBytes(entry.bundle).subarray(entry.offset, entry.offset + entry.bytes)
-      : readFileSync(path.join(contentDir, name));
+    entry.bundle !== undefined ? bundleBytes(entry.bundle).subarray(entry.offset, entry.offset + entry.bytes) : readFileSync(path.join(contentDir, name));
   if (bytes.byteLength !== entry.bytes || sha(bytes) !== entry.sha256) throw new Error(`Tool asset integrity failed: ${name}`);
   return Uint8Array.from(bytes);
 }
@@ -145,7 +146,7 @@ async function loadAsset(name) {
     if (!existsSync(file)) writeFileSync(file, preamble + text);
     return pathToFileURL(file).href;
   };
-  URL.revokeObjectURL = () => {};
+  URL.revokeObjectURL = () => undefined;
 }
 
 const toolsRuntime = await import(pathToFileURL(path.join(contentDir, "hosts/tools-runtime.mjs")).href);
@@ -198,17 +199,18 @@ const log = (line) => {
 const source = readFileSync(sourceFile, "utf8");
 log(`compile ${recipe}`);
 const compilation = await compiler.request({ operation: "compile", recipe, source }, 30 * 60 * 1000);
-if (!compilation.success) throw new Error(`compile failed: ${compilation.error ?? compilation.stage ?? "unknown"} ${JSON.stringify(compilation.diagnostics ?? "").slice(0, 2000)}`);
+if (!compilation.success)
+  throw new Error(`compile failed: ${compilation.error ?? compilation.stage ?? "unknown"} ${JSON.stringify(compilation.diagnostics ?? "").slice(0, 2000)}`);
 const application = Uint8Array.from(compilation.application);
 const runtimePlan = compilation.runtimeLinkPlan;
 const corePlan = compilation.coreLinkPlan;
 if (!runtimePlan || !corePlan) throw new Error("compiler returned no runtime or core link plan");
 if (coreOpt) {
   if (!/^O[0-2z]$/.test(coreOpt)) throw new Error(`bad --core-opt ${coreOpt}`);
-  if (!corePlan.Optimization || corePlan.Optimization.ToolId !== "wasm-opt") throw new Error("plan carries no wasm-opt Optimization stage");
-  corePlan.Optimization.Arguments = corePlan.Optimization.Arguments
-    .map((a) => (a === "-Oz" || /^-O[0-2z]$/.test(a) ? `-${coreOpt}` : a))
-    .filter((a) => !(coreOpt === "O0" && a === "--strip-debug"));
+  if (corePlan.Optimization?.ToolId !== "wasm-opt") throw new Error("plan carries no wasm-opt Optimization stage");
+  corePlan.Optimization.Arguments = corePlan.Optimization.Arguments.map((a) => (a === "-Oz" || /^-O[0-2z]$/.test(a) ? `-${coreOpt}` : a)).filter(
+    (a) => !(coreOpt === "O0" && a === "--strip-debug"),
+  );
   log(`core optimization profile: -${coreOpt}${coreOpt === "O0" ? " (debug kept)" : ""}`);
 }
 const dumpPlan = arg("--dump-plan", false);
@@ -236,25 +238,32 @@ if (Array.isArray(runtimePlan.OptimizationArguments) && runtimePlan.Optimization
 }
 
 log("core link");
-const linkedMap = await executeCoreLink(corePlan, { "/netwasm-link/application.wasm": application, "/netwasm-link/runtime.wasm": finalRuntime }, {
-  text: async (text) => (await runTool("wasm-tools", ["parse", "input.wat", "--output", "output.wasm"], { "input.wat": new TextEncoder().encode(text) }, ["output.wasm"]))["output.wasm"],
-  tool: async (id, args, files, outputs) => {
-    const result = await runTool(id, args, files, outputs);
-    if (process.env.NETWASM_DEBUG) {
-      const debugDir = path.join(root, "build", "spike", "tools");
-      mkdirSync(debugDir, { recursive: true });
-      for (const [name, bytes] of Object.entries(result)) writeFileSync(path.join(debugDir, `${id}-${name}`), bytes);
-    }
-    return result;
+const linkedMap = await executeCoreLink(
+  corePlan,
+  { "/netwasm-link/application.wasm": application, "/netwasm-link/runtime.wasm": finalRuntime },
+  {
+    text: async (text) =>
+      (await runTool("wasm-tools", ["parse", "input.wat", "--output", "output.wasm"], { "input.wat": new TextEncoder().encode(text) }, ["output.wasm"]))[
+        "output.wasm"
+      ],
+    tool: async (id, args, files, outputs) => {
+      const result = await runTool(id, args, files, outputs);
+      if (process.env.NETWASM_DEBUG) {
+        const debugDir = path.join(root, "build", "spike", "tools");
+        mkdirSync(debugDir, { recursive: true });
+        for (const [name, bytes] of Object.entries(result)) writeFileSync(path.join(debugDir, `${id}-${name}`), bytes);
+      }
+      return result;
+    },
+    exports: (module) => listExports(module),
+    pruneExports: async (module, prefix) => {
+      log(`prune input: ${module?.constructor?.name} ${module?.length ?? "?"} bytes head=${Array.from(module?.slice(0, 8) ?? [])}`);
+      const { bytes, removed } = pruneExports(module, (name) => name.startsWith(prefix));
+      log(`export pruning kept exports with prefix "${prefix}" (removed ${removed})`);
+      return bytes;
+    },
   },
-  exports: (module) => listExports(module),
-  pruneExports: async (module, prefix) => {
-    log(`prune input: ${module?.constructor?.name} ${module?.length ?? "?"} bytes head=${Array.from(module?.slice(0, 8) ?? [])}`);
-    const { bytes, removed } = pruneExports(module, (name) => name.startsWith(prefix));
-    log(`export pruning kept exports with prefix "${prefix}" (removed ${removed})`);
-    return bytes;
-  },
-});
+);
 const linkedPath = "/netwasm-link/linked.wasm";
 const linked = linkedMap.get(linkedPath) ?? (linkedMap.size === 1 ? linkedMap.values().next().value : undefined);
 if (!(linked instanceof Uint8Array)) throw new Error(`core link plan did not publish ${linkedPath}`);
@@ -263,9 +272,24 @@ log(`linked core module ${linked.byteLength} bytes`);
 log("componentization");
 const witName = "command.wit.wasm";
 const wit = await loadAsset(witName);
-let embedded = (await runTool("wasm-tools", ["component", "embed", witName, "linked.wasm", "--encoding", "utf8", "--output", "embedded.wasm", "--world", "command"], { [witName]: wit, "linked.wasm": linked }, ["embedded.wasm"]))["embedded.wasm"];
-let packaged = (await runTool("wasm-tools", ["component", "new", "embedded.wasm", "--output", "component-unstripped.wasm"], { "embedded.wasm": embedded }, ["component-unstripped.wasm"]))["component-unstripped.wasm"];
-let component = (await runTool("wasm-tools", ["strip", "--all", "component-unstripped.wasm", "--output", "component.wasm"], { "component-unstripped.wasm": packaged }, ["component.wasm"]))["component.wasm"];
+const embedded = (
+  await runTool(
+    "wasm-tools",
+    ["component", "embed", witName, "linked.wasm", "--encoding", "utf8", "--output", "embedded.wasm", "--world", "command"],
+    { [witName]: wit, "linked.wasm": linked },
+    ["embedded.wasm"],
+  )
+)["embedded.wasm"];
+const packaged = (
+  await runTool("wasm-tools", ["component", "new", "embedded.wasm", "--output", "component-unstripped.wasm"], { "embedded.wasm": embedded }, [
+    "component-unstripped.wasm",
+  ])
+)["component-unstripped.wasm"];
+const component = (
+  await runTool("wasm-tools", ["strip", "--all", "component-unstripped.wasm", "--output", "component.wasm"], { "component-unstripped.wasm": packaged }, [
+    "component.wasm",
+  ])
+)["component.wasm"];
 // No wasm-opt pass on the component itself: this toolchain's wasm-opt is a
 // pre-component-format Binaryen build and refuses components outright
 // ("this looks like a wasm component, which Binaryen does not support yet",

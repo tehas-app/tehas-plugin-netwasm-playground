@@ -20,9 +20,9 @@
 // A failed host call throws an Error whose `payload` is {tag, val}; the tag
 // is what a driver tells failures apart by, never the message.
 import { fs, log, wasm } from "tehas";
-import { type Ctx, parseCtx, viewerLogin, who } from "./identity.js";
-import { explainAll, embeds, modules } from "./inspect.js";
 import { corpusFacts } from "./corpus.data.js";
+import { type Ctx, parseCtx, viewerLogin, who } from "./identity.js";
+import { embeds, explainAll, modules } from "./inspect.js";
 
 const CORPUS_OUT = "/out/corpus.json";
 const INSPECT_STATE = "/state/last-inspect.json";
