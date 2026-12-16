@@ -125,6 +125,9 @@ const KIT_NAMES = new Set([
   ...["isPending", "latest", "onCleanup", "onSettled", "refresh", "render", "runWithOwner", "snapshot", "untrack"],
   ...["template", "insert", "createComponent", "delegateEvents", "spread", "effect", "memo", "mergeProps", "ref"],
   ...["setAttribute", "className", "setStyleProperty", "heldRead", "readShallow"],
+  // JSX event props compile to this @solidjs/web helper (checked against
+  // tehas's host/fun/kit/vendor/solid.js and the gate's served package).
+  ...["addEvent"],
 ]);
 // The files a part may hold (spec part 3, H5: only known files). Anything
 // else is refused, so no check is blind to a file the host would load.

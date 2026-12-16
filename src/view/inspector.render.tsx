@@ -29,7 +29,18 @@ function verdictClass(row: Row): string {
 }
 
 function Inspector(props: { seen: () => Seen; onPick: (entry: string) => void; onInspect: () => void }) {
-  const report = createMemo(() => (props.seen().report.state === "ok" ? props.seen().report.value : null));
+  const report = createMemo(() => {
+    const s = props.seen().report;
+    return s.state === "ok" ? s.value : null;
+  });
+  const said = createMemo(() => {
+    const s = props.seen().answer;
+    return s.state === "ok" ? s.value : null;
+  });
+  const failedWhy = createMemo(() => {
+    const s = props.seen().report;
+    return s.state === "failed" ? s.why : null;
+  });
   const picked = createMemo(() => {
     const r = report();
     const name = props.seen().picked;
@@ -51,13 +62,13 @@ function Inspector(props: { seen: () => Seen; onPick: (entry: string) => void; o
             </p>
           )}
         </Show>
-        <Show when={props.seen().answer.state === "ok"}>
-          <p class="inspector-answer">
-            the driver read the corpus aloud for {props.seen().answer.state === "ok" ? props.seen().answer.value.for : ""}:{" "}
-            {props.seen().answer.state === "ok"
-              ? `${props.seen().answer.value.rows.filter((x) => x.agrees).length}/${props.seen().answer.value.rows.length} rows agree with their rule table`
-              : ""}
-          </p>
+        <Show when={said()} keyed>
+          {(a) => (
+            <p class="inspector-answer">
+              the driver read the corpus aloud for {a.for}: {a.rows.filter((x) => x.agrees).length}/
+              {a.rows.length} rows agree with their rule table
+            </p>
+          )}
         </Show>
         <button type="button" class="inspect-button" onClick={props.onInspect}>
           Read the corpus aloud
@@ -68,8 +79,8 @@ function Inspector(props: { seen: () => Seen; onPick: (entry: string) => void; o
         keyed
         fallback={
           <p class="inspector-empty">
-            {props.seen().report.state === "failed"
-              ? `the host could not answer: ${props.seen().report.why}`
+            {failedWhy() !== null
+              ? `the host could not answer: ${failedWhy()}`
               : "waiting for the host's last run…"}
           </p>
         }

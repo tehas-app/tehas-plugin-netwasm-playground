@@ -10,7 +10,8 @@ export interface ModulesReport {
   /** The plugin's spec version, for the view's header line. */
   spec: string;
   totalBytes: number;
-  totalBudgetBytes: 24 * 1048576;
+  /** The corpus budget: 24 MiB for a plugin's whole dist/wasm. */
+  totalBudgetBytes: number;
   rows: Inspection[];
 }
 

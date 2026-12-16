@@ -113,7 +113,7 @@ test("the refusal shapes are refused for the rule they name", () => {
   assert.match(reasons("huge-imports"), /2000|outside the allowed list/);
   assert.match(reasons("deep-types"), /does not validate|cannot even be read/);
   assert.match(reasons("precompiled-cwasm"), /H5: precompiled code/);
-  for (const entry of ["netwasm-hello", "netwasm-linq", "netwasm-regex", "netwasm-json"]) {
+  for (const entry of ["netwasm-hello", "netwasm-linq", "netwasm-regex", "netwasm-json", "netwasm-generated", "netwasm-hashing"]) {
     assert.match(reasons(entry), /core modules only for plugins/);
   }
   assert.match(reasons("netwasm-linq"), /8 MiB per-module cap/);
@@ -130,11 +130,11 @@ test("the accepted shapes are accepted for being clean: the purest module import
 });
 
 test("the big component sits in its 8-12 MiB band, under COMPONENT_MAX, over the module cap", () => {
-  const band = corpusFacts.find((f) => f.entry === "netwasm-linq")!;
+  const band = corpusFacts.find((f) => f.entry === "netwasm-generated")!;
   assert.ok(band.component, "the band fixture is a real component");
   assert.ok(
     band.bytes >= 8 * 1048576 && band.bytes <= 12 * 1048576,
-    `netwasm-linq is ${(band.bytes / 1048576).toFixed(2)} MiB, outside the 8-12 MiB band`,
+    `netwasm-generated is ${(band.bytes / 1048576).toFixed(2)} MiB, outside the 8-12 MiB band`,
   );
   assert.ok(band.bytes > MODULE_MAX && band.bytes < COMPONENT_MAX);
 });

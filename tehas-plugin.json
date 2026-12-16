@@ -92,7 +92,7 @@
   "netwasm-regex": {
    "path": "dist/wasm/netwasm-regex.wasm",
    "source": "src/wasm/netwasm/regex/",
-   "recipe": "scripts/netwasm/build-component.mjs --recipe regex --core-opt O0, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, the core Optimization stage runs at -O0 with debug kept (the playground unoptimised profile) instead of the plan default -Oz, so this component is deliberately large and exercises the 16 MiB COMPONENT_MAX budget"
+   "recipe": "scripts/netwasm/build-component.mjs --recipe regex, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, Run profile: plan default core -Oz"
   },
   "netwasm-hashing": {
    "path": "dist/wasm/netwasm-hashing.wasm",
@@ -103,6 +103,11 @@
    "path": "dist/wasm/netwasm-json.wasm",
    "source": "src/wasm/netwasm/json/",
    "recipe": "scripts/netwasm/build-component.mjs --recipe json-dom, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, Run profile: plan default core -Oz"
+  },
+  "netwasm-generated": {
+   "path": "dist/wasm/netwasm-generated.wasm",
+   "source": "src/wasm/netwasm/generated/",
+   "recipe": "scripts/netwasm/build-component.mjs --recipe json-generated --core-opt O0, NetWasm.Playground v0.2.5 toolchain tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708, 250 records behind one JsonSerializerContext: the source generator expands the 37 KiB of C# into megabytes of serializer code, and the core Optimization stage runs at -O0 with debug kept (the playground unoptimised profile) instead of the plan default -Oz, putting this component in the 8-12 MiB band to exercise the 16 MiB COMPONENT_MAX budget"
   }
  },
  "vendor": {},

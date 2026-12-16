@@ -22,7 +22,7 @@ export interface Verdict {
 function importAllowed(imp: string): boolean {
   const [path, kind] = imp.split(":");
   if (kind !== "func") return false;
-  if (PURE_IMPORTS.includes(path)) return true;
+  if (PURE_IMPORTS.includes(path ?? "")) return true;
   // A null-instantiated wasi_snapshot_preview1 is allowed by spec 1.1 —
   // every fd_write to the log, random_get from the operator, no preopens,
   // no sockets. This corpus carries no accepted WASI module, so anything
@@ -64,7 +64,7 @@ export function vet(fact: CorpusFact): Verdict {
   for (const imp of fact.imports ?? []) {
     if (!importAllowed(imp)) {
       const [path] = imp.split(":");
-      const wasiNote = path.startsWith(`${WASI_MODULE}.`) ? " — WASI imports are pure compute only as the null set: no preopens, no sockets" : "";
+      const wasiNote = (path ?? "").startsWith(`${WASI_MODULE}.`) ? " — WASI imports are pure compute only as the null set: no preopens, no sockets" : "";
       refuse(`imports ${imp}, outside the allowed list (env.abort and the null WASI preview 1 set)${wasiNote}`);
     }
   }

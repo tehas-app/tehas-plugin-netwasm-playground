@@ -11,9 +11,14 @@
 //
 // NetWasm components (netwasm-* entries) are built by
 // scripts/netwasm/build-component.mjs against the pinned v0.2.5 toolchain
-// tarball (sha256 0640e4cc...a708). Rebuilds are cached per source hash
-// under build/netwasm-cache so tests stay offline once the corpus exists;
-// with no cache and no toolchain the script fails with the exact reason.
+// tarball (sha256 0640e4cc...a708). The built components are kept as
+// trusted copies under testdata/netwasm/ (committed, like the .wat
+// sources), so bin/build and the tests are offline without the toolchain;
+// their sha256 is pinned in src/driver/corpus.data.ts and re-checked on
+// every run. With NETWASM_TOOLCHAIN set, --record rebuilds each component
+// from its C# source through the pinned toolchain and refreshes the copy;
+// `--refresh <entry>` rebuilds just one. With no copy and no toolchain
+// the script fails with the exact reason and the recipe.
 
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -27,9 +32,12 @@ import { listExports, listImports, hasNameSection } from "./netwasm/wasm-section
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
 const DIST = path.join(root, "dist", "wasm");
-const CACHE = path.join(root, "build", "netwasm-cache");
+const TESTDATA = path.join(root, "testdata", "netwasm");
+const SCRATCH = path.join(root, "build", "netwasm-scratch");
 const RECORD = process.argv.includes("--record");
 const TOOLCHAIN = process.env.NETWASM_TOOLCHAIN ?? "";
+const refreshAt = process.argv.indexOf("--refresh");
+const REFRESH = refreshAt >= 0 ? process.argv[refreshAt + 1] : null;
 
 const manifest = JSON.parse(readFileSync(path.join(root, "tehas-plugin.json"), "utf8"));
 const entries = Object.entries(manifest.wasm);
@@ -119,7 +127,6 @@ function varuintBytes(value) {
 // ---- NetWasm component tier ------------------------------------------------
 
 function buildComponent(entry, conf) {
-  const [sourceDir, ...rest] = [conf.source];
   const sourceDirPath = path.join(root, conf.source.replace(/\/$/, ""));
   const programCs = path.join(sourceDirPath, "Program.cs");
   if (!existsSync(programCs)) throw new Error(`${entry}: missing ${programCs}`);
@@ -127,27 +134,36 @@ function buildComponent(entry, conf) {
   // An entry is an unoptimised fixture when its manifest recipe names the
   // playground's own -O0 core profile (see build-component.mjs --core-opt).
   const coreOpt = /core-opt\s+O0/.test(conf.recipe) ? "O0" : "";
+  const fixture = path.join(TESTDATA, `${entry}.wasm`);
+  const outPath = path.join(root, conf.path);
+  const wantBuild = RECORD || REFRESH === entry;
+  if (!wantBuild && existsSync(fixture)) {
+    // The trusted copy, pinned by sha256 in src/driver/corpus.data.ts and
+    // rehashed on every run below. bin/build stays offline without the
+    // toolchain: the copy is its own input, like the .wat sources are.
+    copyFileSync(fixture, outPath);
+    return;
+  }
+  if (!TOOLCHAIN) {
+    throw new Error(`${entry}: no trusted copy at ${path.relative(root, fixture)} and no toolchain set; export NETWASM_TOOLCHAIN=/path/to/extracted/v0.2.5/toolchain root (tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708) and rerun bin/build`);
+  }
   const sourceHash = sha256(readFileSync(programCs)).slice(0, 16);
   const key = `${entry}-${recipe}-${coreOpt || "run"}-${sourceHash}`;
-  mkdirSync(CACHE, { recursive: true });
-  const cached = path.join(CACHE, `${key}.wasm`);
-  if (!existsSync(cached)) {
-    if (!TOOLCHAIN) {
-      throw new Error(`${entry}: no cached component at ${path.relative(root, cached)} and no toolchain set; export NETWASM_TOOLCHAIN=/path/to/extracted/v0.2.5/toolchain root (tarball sha256 0640e4cc893174d1a3ccd7dd0d7deeb81f91791596c660f6109109df4cd1a708) and rerun bin/build`);
-    }
-    const args = [
-      path.join(here, "netwasm", "build-component.mjs"),
-      "--toolchain", TOOLCHAIN,
-      "--recipe", recipe,
-      "--source", programCs,
-      "--out", cached,
-      "--log", `${cached}.log`,
-    ];
-    if (coreOpt) args.push("--core-opt", coreOpt);
-    execFileSync(process.execPath, args, { cwd: root, stdio: "inherit" });
-  }
-  copyFileSync(cached, path.join(root, conf.path));
-  void rest;
+  mkdirSync(SCRATCH, { recursive: true });
+  mkdirSync(TESTDATA, { recursive: true });
+  const built = path.join(SCRATCH, `${key}.wasm`);
+  const args = [
+    path.join(here, "netwasm", "build-component.mjs"),
+    "--toolchain", TOOLCHAIN,
+    "--recipe", recipe,
+    "--source", programCs,
+    "--out", built,
+    "--log", `${built}.log`,
+  ];
+  if (coreOpt) args.push("--core-opt", coreOpt);
+  execFileSync(process.execPath, args, { cwd: root, stdio: "inherit" });
+  copyFileSync(built, fixture);
+  copyFileSync(built, outPath);
 }
 
 // ---- main ------------------------------------------------------------------
@@ -192,7 +208,7 @@ for (const [entry, conf] of entries) {
   const bytes = readFileSync(outPath);
   let facts = { bytes: bytes.byteLength, sha256: sha256(bytes) };
   try {
-    facts.component = !(bytes.length >= 8 && bytes[0] === 0x00 && bytes[1] === 0x61 && bytes[2] === 0x6d && bytes[3] === 0x73 && bytes[4] === 0x01 && bytes[5] === 0x00 && bytes[6] === 0x00 && bytes[7] === 0x00);
+    facts.component = !(bytes.length >= 8 && bytes[0] === 0x00 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d && bytes[4] === 0x01 && bytes[5] === 0x00 && bytes[6] === 0x00 && bytes[7] === 0x00);
     if (facts.component) {
       // A component's section table is the component grammar; the driver
       // never loads one, so only the validator's word is measured here.
@@ -209,7 +225,7 @@ for (const [entry, conf] of entries) {
       facts.exportedMemory = facts.exports.includes("memory");
       facts.nameSection = hasNameSection(bytes);
     }
-    facts.validatorOk = entry.endsWith(".cwasm") ? null : wasmToolsValidate(outPath);
+    facts.validatorOk = conf.path.endsWith(".cwasm") ? null : wasmToolsValidate(outPath);
   } catch (error) {
     facts.parseError = String(error?.message ?? error);
     facts.validatorOk = false;

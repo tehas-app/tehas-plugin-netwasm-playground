@@ -12,7 +12,7 @@ version = "std4"
 
 # The toolchains this repository builds or checks with, at the majors the
 # standard allows. List only the ones the repository uses: rust is for the
-# score module in src/wasm/score/, and goes with it (bin/new --no-wasm).
+# crc32 module in src/wasm/playground/, and goes with it (bin/new --no-wasm).
 [platform]
 rust = "1.x"
 typescript = "7.x"

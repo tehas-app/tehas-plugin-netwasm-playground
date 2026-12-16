@@ -110,8 +110,9 @@ function varuint(bytes: Uint8Array, pos: { i: number }): number | null {
   let value = 0;
   let shift = 0;
   for (;;) {
-    if (pos.i >= bytes.length) return null;
-    const byte = bytes[pos.i++];
+    const byte = bytes[pos.i];
+    if (byte === undefined) return null;
+    pos.i++;
     value += (byte & 0x7f) * 2 ** shift;
     if ((byte & 0x80) === 0) return value;
     shift += 7;

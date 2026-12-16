@@ -55,7 +55,9 @@ function crcOf(bytes: Uint8Array): number {
     const mod = wasm.load("playground");
     const OFFSET = 4096; // inside the module's 64 KiB arena, clear of anything else
     mod.copyIn(OFFSET, bytes);
-    return mod.call("crc32_of", new Float64Array([OFFSET, bytes.length]))[0] >>> 0;
+    const out = mod.call("crc32_of", new Float64Array([OFFSET, bytes.length]))[0];
+    if (out === undefined) throw new Error("crc32_of returned no result");
+    return out >>> 0;
   } catch (e) {
     throw new Error(`could not checksum through wasm: ${reason(e)}`);
   }
