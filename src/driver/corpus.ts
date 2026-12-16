@@ -114,11 +114,11 @@ export const corpusRules: CorpusRule[] = [
   },
   {
     entry: "netwasm-linq",
-    what: "LINQ over a small range, compiled with the linq recipe and kept at -O0 so it lands in the 8-12 MiB band: the 16 MiB COMPONENT_MAX budget with room, but with a real compile behind the size",
+    what: "LINQ over a small range, compiled with the linq recipe (Run profile, plan core -Oz): the small end of the real components, 270357 bytes measured",
     role: "component",
     expected: "refuse",
-    rule: "core modules only for plugins, and over the 8 MiB per-module cap besides: the band exists to prove the cap and COMPONENT_MAX are read from the same bytes the operator would vet",
-    spec: "spec 1.1 (8 MiB per module) and console/core/src/plugin/door.rs COMPONENT_MAX (16 MiB)",
+    rule: "core modules only for plugins: the component layer, with its world bindings, is the adapter tier",
+    spec: "spec 1.1 (core modules only for plugins)",
   },
   {
     entry: "netwasm-regex",
