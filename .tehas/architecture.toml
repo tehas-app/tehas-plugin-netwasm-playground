@@ -133,7 +133,7 @@ id = "model-pure"
 rule = "R13"
 what = "v3 R13: the models and the driver's core read no DOM, network, clock or storage and call no host function; main.ts is the one shell"
 pattern = '''\b(document|window|localStorage)\b|\bfetch\s*\(|Date\.now|new Date\(\)|from\s*["'](tehas|solid-js|@solidjs/web)["']|\b(fs|git|model|wasm)\.(read|write|list|stat|remove|load|chat|head|diff|show|log)\('''
-files = ["src/view/*.model.ts", "src/driver/hello.ts", "src/driver/nota.ts", "src/driver/score.ts", "src/driver/identity.ts"]
+files = ["src/view/*.model.ts", "src/driver/corpus.ts", "src/driver/audit.ts", "src/driver/inspect.ts", "src/driver/identity.ts"]
 comment = "//"
 max = 0
 

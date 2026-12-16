@@ -1,5 +1,5 @@
 // bin/new: it renames everything on a fresh copy, replaces AGENTS.md's
-// opening, keeps the make-a-plugin skill, and refuses a second run; and the
+// opening, keeps the audit skill, and refuses a second run; and the
 // skill's path, bin/new then bin/validate, ends ready.
 
 import assert from "node:assert/strict";
@@ -22,14 +22,14 @@ test("bin/new renames the copy, resets it, and refuses a second run", () => {
     const m = JSON.parse(read(dir, "tehas-plugin.json")) as { name: string; label: string };
     assert.deepEqual([m.name, m.label], ["weather", "Weather"]);
     assert.match(read(dir, "src/view/index.html"), /<title>Weather<\/title>[\s\S]*<plugin-weather>/);
-    assert.match(read(dir, "dist/view/hello.js"), /"plugin-weather"/);
+    assert.match(read(dir, "dist/view/inspector.js"), /"plugin-weather"/);
     assert.match(read(dir, "README.md"), /^# tehas-plugin-weather\n/);
     assert.doesNotMatch(read(dir, "README.md"), /example-only|connectivity check for a new factory/);
     assert.equal(read(dir, "CHANGELOG.md"), "# Changelog\n\n## Unreleased\n");
     const agents = read(dir, "AGENTS.md");
     assert.ok(agents.includes(opening("weather")));
     assert.doesNotMatch(agents, /This repository is a sample/);
-    assert.ok(fs.existsSync(path.join(dir, "skills/make-a-plugin/SKILL.md")), "the make-a-plugin skill stays");
+    assert.ok(fs.existsSync(path.join(dir, "skills/audit/SKILL.md")), "the audit skill stays");
     assert.ok(!fs.existsSync(path.join(dir, "tests/new.test.ts")), "bin/new's own tests go with the template");
 
     const again = sh(dir, "bin/new", ["other"]);
@@ -52,7 +52,7 @@ test("bin/new refuses a bad name", () => {
   }
 });
 
-test("the make-a-plugin skill's path: bin/new, then bin/validate says ready, with nothing committed", { skip: nested && "inside bin/validate" }, () => {
+test("the audit skill's path: bin/new, then bin/validate says ready, with nothing committed", { skip: nested && "inside bin/validate" }, () => {
   const dir = copyTree();
   try {
     linkTools(dir);

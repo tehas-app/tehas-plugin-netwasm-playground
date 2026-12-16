@@ -118,7 +118,7 @@ model, one drawing file.
 | Module | What it knows |
 | --- | --- |
 | `src/view/index.html` | the server HTML that stands until the element mounts |
-| `src/view/inspector.ts` | the entry: defines `<plugin-netwasm-inspector>` |
+| `src/view/inspector.ts` | the entry: defines `<plugin-example-inspector>` |
 | `src/view/inspector.model.ts` | the pure model: what the host's corpus report and the press's answer mean, and `readWasm`, the browser parser that reads a module's sections, imports and exports from its bytes without ever compiling them |
 | `src/view/inspector.render.tsx` | the one drawing file, in Solid JSX: the table, the detail pane, and the parsed facts of each embeddable module |
 | `src/view/inspector.css` | the view's own colour tokens, light and dark, until the host sends the theme's |

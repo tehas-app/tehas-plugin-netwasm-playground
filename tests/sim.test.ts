@@ -63,16 +63,16 @@ for (const name of SCENARIOS) {
       assert.equal(await page.textContent(".sim-badge"), "TEST DATA");
       const view = await (await page.waitForSelector("#view")).contentFrame();
       assert.ok(view);
-      await view.waitForSelector(".hop:nth-child(4):not([data-state='waiting'])");
-      assert.deepEqual(
-        (await hopLines(view)).map(([st]) => st),
-        load(name).expect,
-      );
-      await page.goto(`${s.url}notes`);
-      assert.equal(await page.textContent(".sim-badge"), "TEST DATA");
-      const notes = await (await page.waitForSelector("#view")).contentFrame();
-      assert.ok(notes);
-      await notes.waitForSelector(".notes-status:not(:text('Loading the notes.'))");
+      const want = load(name).expect[0];
+      if (want === "table") {
+        await view.waitForSelector(".corpus-table tbody tr:nth-child(2)");
+        const line = await view.textContent(".inspector-summary");
+        assert.ok(line && /modules/.test(line), `${name}: summary reads ${line}`);
+      } else {
+        await view.waitForSelector(".inspector-empty");
+        const line = await view.textContent(".inspector-empty");
+        assert.ok(line && line.length > 8, `${name}: empty line reads ${line}`);
+      }
     } finally {
       await page.close();
       await s.stop();
@@ -98,19 +98,18 @@ test("every stub value carries the test marker", async () => {
       assert.match(plan.output.error.text, /^test-error/);
       continue;
     }
-    const g = parts(plan).answer;
-    assert.ok(g, name);
-    if (g.login.login !== undefined) assert.match(g.login.login, /^test-user-[0-9a-f]{4}$/);
-    if (name === "tehas-down") assert.match(g.login.why ?? "", /test-error/);
-    assert.ok(g.at.startsWith("2000-"), `${name}: the stub's clock is in the year 2000`);
+    const p = parts(plan);
+    assert.ok(p.report, name);
+    assert.ok(p.report.checksumOf.at.startsWith("2000-"), `${name}: the stub's clock is in the year 2000`);
   }
-  assert.match(parts(await play(load("ok"), 3)).answer?.message ?? "", /^Hello, test-user-/);
+  const g = parts(await play(load("ok"), 3)).answer;
+  assert.ok(g);
+  assert.match(g.for, /^test-user-[0-9a-f]{4}$/);
+  const n = parts(await play(load("no-identity"), 3)).answer;
+  assert.ok(n && n.for.startsWith("not available"), "without the grant the answer says what it needs");
 });
 
-for (const [route, page] of [
-  ["", "index.html"],
-  ["notes", "notes.html"],
-] as const) {
+for (const [route, page] of [["", "index.html"]] as const) {
   test(`the ${page} frame reaches nothing but its port: no fetch, no worker but blob:, no image`, async () => {
     const s = await sim("ok", 7);
     const tab = await browser.newPage();

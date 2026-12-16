@@ -72,17 +72,17 @@ test("the reader agrees with the build's twin over every embedded fixture", () =
     const bytes = unbase64(fact.embed);
     assert.ok(bytes, fact.entry);
     const facts = readWasm(bytes!);
-    const buildImports = listImports(bytes!).map((i) => (i.kind === "memory" ? `.:${i.shared ? ":shared" : ""}` : `.:`));
+    const buildImports = listImports(bytes!).map((i) => `${i.module}.${i.name}:${i.kind}`);
     const buildExports = listExports(bytes!);
     if (fact.entry === "bad-custom-section") {
       assert.notEqual(facts.error, undefined, "the malformed section must stop the reader too");
       continue;
     }
-    assert.equal(facts.error, undefined, `: `);
-    assert.deepEqual(facts.imports, buildImports, `: imports`);
-    assert.deepEqual(facts.exports, buildExports, `: exports`);
-    assert.equal(facts.hasNameSection, hasNameSection(bytes!), `: name section`);
-    assert.equal(facts.shape, fact.component === true ? "component" : "core", `: shape`);
+    assert.equal(facts.error, undefined, `${fact.entry}: `);
+    assert.deepEqual(facts.imports, buildImports, `${fact.entry}: imports`);
+    assert.deepEqual(facts.exports, buildExports, `${fact.entry}: exports`);
+    assert.equal(facts.hasNameSection, hasNameSection(bytes!), `${fact.entry}: name section`);
+    assert.equal(facts.shape, fact.component === true ? "component" : "core", `${fact.entry}: shape`);
   }
 });
 

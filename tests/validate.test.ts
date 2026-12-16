@@ -117,7 +117,7 @@ test("an unknown grant names the grants that are known", () => {
       asks(v).push("net:app");
     }),
   );
-  assert.deepEqual(p, [`tehas-plugin.json: asks[8]: unknown grant "net:app"; known: ${KNOWN_GRANTS}; ask only for a known grant`]);
+  assert.deepEqual(p, [`tehas-plugin.json: asks[5]: unknown grant "net:app"; known: ${KNOWN_GRANTS}; ask only for a known grant`]);
 });
 
 // Every grant the schema knows that no part of the example uses, with its reason.
@@ -144,7 +144,7 @@ for (const [grant, why] of UNUSED) {
           asks(v).push(grant);
         }),
       ),
-      [`tehas-plugin.json: asks[8]: "${grant}" is declared but no part uses it (${why}); remove it from asks, or add the part that uses it`],
+      [`tehas-plugin.json: asks[5]: "${grant}" is declared but no part uses it (${why}); remove it from asks, or add the part that uses it`],
     );
   });
 }
@@ -157,7 +157,7 @@ test("an unused grant: menu, with no view that opens as a page", () => {
     }),
   );
   assert.deepEqual(p, [
-    'tehas-plugin.json: asks[8]: "menu" is declared but no part uses it (a menu entry opens a view with open "page", and there is none); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "menu" is declared but no part uses it (a menu entry opens a view with open "page", and there is none); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -168,7 +168,7 @@ test("an unused grant: a feed the driver never reads", () => {
     }),
   );
   assert.deepEqual(p, [
-    'tehas-plugin.json: asks[8]: "feed:host" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "feed:host" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -227,7 +227,7 @@ test("a path that only starts like the feed is no read of it", () => {
   });
   assert.deepEqual(p, [
     'dist/driver: fs on /feed: "/feed/host.json/extra" is no feed path; a feed is read at "/feed/<name>.json", <name> as in its feed:<name> grant',
-    'tehas-plugin.json: asks[8]: "feed:host" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "feed:host" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -278,7 +278,7 @@ test("an unused grant: a live input the driver never reads", () => {
     }),
   );
   assert.deepEqual(p, [
-    'tehas-plugin.json: asks[8]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -291,7 +291,7 @@ test("a feed grant does not cover a live path of the same name", () => {
   });
   assert.deepEqual(p, [
     'tehas-plugin.json: asks: the driver reads /live/status.json, which no grant covers; add "live:status" to asks',
-    'tehas-plugin.json: asks[8]: "feed:status" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "feed:status" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -304,7 +304,7 @@ test("a live grant does not cover a feed path of the same name", () => {
   });
   assert.deepEqual(p, [
     'tehas-plugin.json: asks: the driver reads /feed/status.json, which no grant covers; add "feed:status" to asks',
-    'tehas-plugin.json: asks[8]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -476,7 +476,7 @@ test("issue:advisory is never used: the 2.0.0 world has no call for it, and only
     }),
   );
   assert.deepEqual(unused, [
-    'tehas-plugin.json: asks[8]: "issue:advisory" is declared but no part uses it (no host function of the 2.0.0 world files an advisory, and only an admin gives it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "issue:advisory" is declared but no part uses it (no host function of the 2.0.0 world files an advisory, and only an admin gives it); remove it from asks, or add the part that uses it',
   ]);
   // A call of it is no host function any more, so no grant is asked for it.
   const call = after((d) => edit(d, "dist/driver/main.js", (s) => `${s}\nexport const f = (i) => i.issue.advisory({});\n`));
@@ -501,7 +501,7 @@ test("issue:draft: unused unless the driver names the draft, and the draft needs
     }),
   );
   assert.deepEqual(unused, [
-    'tehas-plugin.json: asks[8]: "issue:draft" is declared but no part uses it (the driver writes no "/out/_tehas/draft.json"); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[5]: "issue:draft" is declared but no part uses it (the driver writes no "/out/_tehas/draft.json"); remove it from asks, or add the part that uses it',
   ]);
   const uncovered = after((d) => edit(d, "dist/driver/main.js", (s) => `${s}\nexport const draft = "/out/_tehas/draft.json";\n`));
   assert.ok(
@@ -553,8 +553,8 @@ test("a skill that is missing, and one that is not well formed", () => {
     ["tehas-plugin.json: skills[0]: skills/example/SKILL.md does not exist; write the skill file, or remove the entry"],
   );
   assert.deepEqual(
-    after((d) => edit(d, "skills/make-a-plugin/SKILL.md", (s) => s.replace(/^# /m, ""))),
-    ["skills/make-a-plugin/SKILL.md: line 6: does not start with a `# ` heading; start the skill with its title as a `# ` heading"],
+    after((d) => edit(d, "skills/audit/SKILL.md", (s) => s.replace(/^# /m, ""))),
+    ["skills/audit/SKILL.md: line 6: does not start with a `# ` heading; start the skill with its title as a `# ` heading"],
   );
 });
 
@@ -670,7 +670,7 @@ test("a grant tehas knows in a form this template does not read yet", () => {
         asks(v).push(word ?? "");
       }),
     );
-    assert.deepEqual(p, [`tehas-plugin.json: asks[8]: "${word}" is a grant tehas knows, in a form this template does not read; ${fix}`]);
+    assert.deepEqual(p, [`tehas-plugin.json: asks[5]: "${word}" is a grant tehas knows, in a form this template does not read; ${fix}`]);
   }
 });
 
@@ -680,7 +680,7 @@ test("the template reads some fields more narrowly than tehas does", () => {
       const hello = (v.views as { entry: string }[])[0];
       if (hello) hello.entry = "dist/view/hello.js";
       v.solid = "1.8.1";
-      v.skills = ["skills/example/README.md", "skills/make-a-plugin/SKILL.md"];
+      v.skills = ["skills/example/README.md", "skills/audit/SKILL.md"];
     }),
   );
   assert.deepEqual(p, [
@@ -814,7 +814,7 @@ test("live: names one of status, running, analytics and plugins", () => {
     reads(d, '"/live/queue.json"');
   });
   assert.deepEqual(unknown, [
-    'tehas-plugin.json: asks[8]: "live:queue" is no live name; ask one of live:status, live:running, live:analytics, live:plugins (floating spec 5.5)',
+    'tehas-plugin.json: asks[5]: "live:queue" is no live name; ask one of live:status, live:running, live:analytics, live:plugins (floating spec 5.5)',
     'dist/driver: fs on /live: "/live/queue.json" names no live input; read one of /live/status.json, /live/running.json, /live/analytics.json, /live/plugins.json',
   ]);
 });

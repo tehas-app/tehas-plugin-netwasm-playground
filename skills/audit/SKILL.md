@@ -46,7 +46,7 @@ From a checkout with `dist/wasm` built:
 
 ```
 node scripts/make-corpus.mjs            # rebuilds dist/wasm, verifies every sha256 pin
-wasm-tools validate dist/wasm/<name>.wasm
+wasm-tools validate dist/wasm/{name}.wasm
 ```
 
 Every fixture's bytes are measured, never faked: the sha256 pins in

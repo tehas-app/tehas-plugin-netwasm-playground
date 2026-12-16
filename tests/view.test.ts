@@ -130,8 +130,8 @@ test("the frame parses the shipped bytes, not a faked number: the shared-memory 
         }),
       },
     },
-    answer: plan.answer,
   };
+  if (plan.answer !== undefined) withShared.answer = plan.answer;
   await withView(browser, withShared, async (view) => {
     await table(view);
     await view.click(".corpus-table tbody tr:nth-child(4)");

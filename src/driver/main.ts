@@ -45,7 +45,12 @@ function write(path: string, v: unknown): void {
   try {
     fs.write(path, json(v));
   } catch (e) {
-    throw new Error(`could not write ${path}: ${reason(e)}`);
+    const err = new Error(`could not write ${path}: ${reason(e)}`) as Error & { payload?: { tag: string; val?: unknown } };
+    // A driver tells host failures apart by the tag, never the message, so
+    // the host's tag rides along on the plain-language error.
+    const payload = (e as { payload?: { tag?: unknown; val?: unknown } } | null)?.payload;
+    if (payload && typeof payload.tag === "string") err.payload = { tag: payload.tag, val: payload.val };
+    throw err;
   }
 }
 

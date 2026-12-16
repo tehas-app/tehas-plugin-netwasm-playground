@@ -3,8 +3,9 @@
 // in the real one's place for the driver.
 import { type Ctx, viewerLogin as real } from "#dist/driver/identity.js";
 
-// The ctx parser is the real one: a scenario fails the login, never the ctx.
-export { parseCtx } from "#dist/driver/identity.js";
+// The ctx parser and the who answer are the real ones: a scenario fails
+// the login, never the ctx or the wording.
+export { parseCtx, who, lookUp, UNAVAILABLE } from "#dist/driver/identity.js";
 
 let failure: string | null = null;
 

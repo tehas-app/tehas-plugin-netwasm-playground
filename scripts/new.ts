@@ -58,7 +58,7 @@ export function make(root: string, name: string, noWasm = false): string[] {
   done.push("tehas-plugin.json: name and label");
 
   for (const f of ["src/view/index.html", "src/view/notes.html", "src/view/hello.ts", "src/view/notes.ts"]) {
-    write(f, read(f).replaceAll("plugin-example", `plugin-${name}`).replace("<title>Hello</title>", `<title>${label}</title>`));
+    write(f, read(f).replaceAll("plugin-example", `plugin-${name}`).replace("<title>NetWasm Playground</title>", `<title>${label}</title>`));
   }
   done.push("src/view/: the elements and the title");
 

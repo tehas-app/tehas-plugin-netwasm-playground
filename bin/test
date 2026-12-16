@@ -17,6 +17,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bin/build
 npx --no-install tsc -p tsconfig.tests.json
+# The tests' build-side twin needs the plain-JS section reader next to the
+# compiled tests, as any other imported module would be.
+mkdir -p build/js/scripts/netwasm
+cp scripts/netwasm/wasm-sections.mjs build/js/scripts/netwasm/
 # The browser of the pinned Playwright; nothing to do when it is there.
 npx --no-install playwright install --only-shell chromium
 node --import ./build/js/sim/stub/register.js --test "$@" build/js/tests/*.test.js

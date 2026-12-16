@@ -198,18 +198,16 @@ Spec v2 parts 1.1 and 6.1, standard v3 §8.
   null WASI preview 1 or `env.abort`, threads and shared memory; our own
   plugins must also rebuild from source to the same bytes. `bin/validate`
   checks the listing, the name section, the imports and the sizes.
-<!-- example-only -->
 - **In this repository.** `src/wasm/playground/` is `no_std`, has no
   dependencies and passes scalars only (rustc 1.100.0,
   `wasm32-unknown-unknown`); its one `unsafe` read walks the arena the
   host copied in. `main.ts` loads it and calls `crc32_of` through
   `module.call` to checksum the row table. The corpus under `dist/wasm`
   comes from `scripts/make-corpus.mjs`: wat fixtures, byte splices, and
-  NetWasm components via `scripts/netwasm/build-component.mjs` (cached
-  under `build/netwasm-cache`). The wasm section of `bin/validate` is a
+  NetWasm components via `scripts/netwasm/build-component.mjs` (the trusted copies live in
+  `testdata/netwasm/`). The wasm section of `bin/validate` is a
   documented fork of the template's: the template refuses every module
   the driver does not load, which is right for a plugin and wrong for a
   refusal corpus — here the driver loads only `playground`, and
   `tests/corpus.test.ts` holds the corpus laws instead.
-<!-- /example-only -->
 <!-- /part: wasm -->

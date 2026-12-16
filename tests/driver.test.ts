@@ -12,6 +12,7 @@
 // test()/assert API in place of node:test.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { beforeEach, test } from "node:test";
 import { run } from "#dist/driver/main.js";
 import { lookUp, UNAVAILABLE } from "#dist/driver/identity.js";
@@ -20,6 +21,7 @@ import { stand } from "../sim/stub/state.ts";
 import { corpusFacts } from "#dist/driver/corpus.data.js";
 import { go, tagged } from "./ctx.ts";
 
+const names = (entries: { path: string }[]) => entries.map((e) => e.path);
 const text = (path: string) => new TextDecoder().decode(stand.files.get(path));
 
 beforeEach(() => stand.reset());
@@ -40,7 +42,7 @@ test("the login hop answers a clear reason, never a crash", () => {
 
 test("a run by hand writes the corpus report to /out/corpus.json and logs one line", () => {
   const answer = go({ trigger: "once" }) as { rows: number; totalBytes: number };
-  const report = JSON.parse(text("/out/corpus.json")) as { spec: string; rows: { entry: string }[]; embeds: unknown[] };
+  const report = JSON.parse(text("/out/corpus.json")) as { spec: string; totalBytes: number; rows: { entry: string }[]; embeds: unknown[] };
   assert.equal(report.spec, "2.0.0-r14");
   assert.equal(report.rows.length, answer.rows);
   assert.equal(report.rows.length, corpusFacts.length, "the whole corpus is listed");

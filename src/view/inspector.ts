@@ -3,4 +3,4 @@
 import { define } from "./element.js";
 import { mount } from "./inspector.render.js";
 
-define("plugin-netwasm-inspector", mount);
+define("plugin-example-inspector", mount);

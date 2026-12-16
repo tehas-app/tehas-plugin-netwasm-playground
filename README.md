@@ -5,7 +5,6 @@ bin/build   # builds dist/, the corpus included
 bin/validate
 ```
 
-<!-- example-only -->
 The NetWasm Playground: a complex-wasm testbench for the plugin wasm
 audit, for [tehas](https://github.com/tehas-app/tehas-factory) plugins.
 Its corpus under `dist/wasm` holds accepted pure-compute modules and
@@ -23,7 +22,6 @@ It follows plugin spec v2, revision 14 (the operator), so the manifest
 says `2.0.0-r14`; its host API is the generated `src/tehas.d.ts` of
 tehas v2.1.0-beta.3. It started from the tehas example plugin template;
 the ported parts and the upstream commit are named in `NOTICE`.
-<!-- /example-only -->
 
 **Not installable yet.** A plugin made from this template says
 `"plugin": 2` and `"spec"`. The tehas of v2.1.0-beta.3 reads manifest
@@ -113,7 +111,6 @@ provenance (GitHub attests a private repository's artifacts only on
 Enterprise Cloud), the job warns, and the plugin is tested by sideloading
 (§3b), marked not verified.
 
-<!-- example-only -->
 The NetWasm Playground: a complex-wasm testbench for the plugin wasm
 audit, for [tehas](https://github.com/tehas-app/tehas-factory) plugins.
 Its corpus under `dist/wasm` holds accepted pure-compute modules and
@@ -131,7 +128,6 @@ It follows plugin spec v2, revision 14 (the operator), so the manifest
 says `2.0.0-r14`; its host API is the generated `src/tehas.d.ts` of
 tehas v2.1.0-beta.3. It started from the tehas example plugin template;
 the ported parts and the upstream commit are named in `NOTICE`.
-<!-- /example-only -->
 
 ## Licence
 
