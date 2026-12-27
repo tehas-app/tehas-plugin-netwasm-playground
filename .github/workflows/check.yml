@@ -30,6 +30,14 @@ jobs:
       - name: the pinned tools
         run: |
           npm ci --no-audit --no-fund
+          # wat2wasm and wasm-tools at pinned releases and sha256: scripts/make-corpus.mjs
+          # and tests/corpus.test.ts run them, and the org's runner image has neither.
+          curl -fsSLo "$RUNNER_TEMP/wabt.tar.gz" https://github.com/WebAssembly/wabt/releases/download/1.0.36/wabt-1.0.36-ubuntu-20.04.tar.gz
+          echo "4aa0929db06c2376cc76f6d9e920dbde2ea6f1fd55bbaed6cd65167e9e39ecd3  $RUNNER_TEMP/wabt.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/wabt.tar.gz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/wabt-1.0.36/bin" >> "$GITHUB_PATH"
+          curl -fsSLo "$RUNNER_TEMP/wt.tar.gz" https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz
+          echo "cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1  $RUNNER_TEMP/wt.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/wt.tar.gz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/wasm-tools-1.264.0-x86_64-linux" >> "$GITHUB_PATH"
           # The Rust each src/wasm/<name>/rust-toolchain.toml pins, with its target.
           for c in src/wasm/*/; do if [ -f "$c/rust-toolchain.toml" ]; then (cd "$c" && rustup toolchain install); fi; done
       - name: tsc, strict
@@ -57,6 +65,14 @@ jobs:
       - name: the pinned tools
         run: |
           npm ci --no-audit --no-fund
+          # wat2wasm and wasm-tools at pinned releases and sha256: scripts/make-corpus.mjs
+          # and tests/corpus.test.ts run them, and the org's runner image has neither.
+          curl -fsSLo "$RUNNER_TEMP/wabt.tar.gz" https://github.com/WebAssembly/wabt/releases/download/1.0.36/wabt-1.0.36-ubuntu-20.04.tar.gz
+          echo "4aa0929db06c2376cc76f6d9e920dbde2ea6f1fd55bbaed6cd65167e9e39ecd3  $RUNNER_TEMP/wabt.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/wabt.tar.gz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/wabt-1.0.36/bin" >> "$GITHUB_PATH"
+          curl -fsSLo "$RUNNER_TEMP/wt.tar.gz" https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz
+          echo "cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1  $RUNNER_TEMP/wt.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/wt.tar.gz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/wasm-tools-1.264.0-x86_64-linux" >> "$GITHUB_PATH"
           for c in src/wasm/*/; do if [ -f "$c/rust-toolchain.toml" ]; then (cd "$c" && rustup toolchain install); fi; done
       - name: build
         run: bin/build
@@ -86,6 +102,14 @@ jobs:
       - name: the pinned tools
         run: |
           npm ci --no-audit --no-fund
+          # wat2wasm and wasm-tools at pinned releases and sha256: scripts/make-corpus.mjs
+          # and tests/corpus.test.ts run them, and the org's runner image has neither.
+          curl -fsSLo "$RUNNER_TEMP/wabt.tar.gz" https://github.com/WebAssembly/wabt/releases/download/1.0.36/wabt-1.0.36-ubuntu-20.04.tar.gz
+          echo "4aa0929db06c2376cc76f6d9e920dbde2ea6f1fd55bbaed6cd65167e9e39ecd3  $RUNNER_TEMP/wabt.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/wabt.tar.gz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/wabt-1.0.36/bin" >> "$GITHUB_PATH"
+          curl -fsSLo "$RUNNER_TEMP/wt.tar.gz" https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz
+          echo "cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1  $RUNNER_TEMP/wt.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/wt.tar.gz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/wasm-tools-1.264.0-x86_64-linux" >> "$GITHUB_PATH"
           npx --no-install playwright install --only-shell chromium
           # shellcheck at a pinned release and sha256: the org's runner image has no shellcheck.
           curl -fsSLo "$RUNNER_TEMP/sc.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
