@@ -1,4 +1,4 @@
-# netwasm-playground
+# NetWasm Playground Plugin (tehas-plugin-netwasm-playground)
 
 ```
 bin/build   # builds dist/, the corpus included
