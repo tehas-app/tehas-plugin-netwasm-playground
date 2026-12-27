@@ -110,6 +110,14 @@ bin/validate   # build, checks, lint, tests, architecture, simulator
 
 Run it before you say a change is done, and quote its last line.
 
+## Front end
+
+Before you change a page or a view, and again in review, read the
+[Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) 1.x
+guides for the features you touch. Use existing code first, then what the
+browser has natively. It is coding rule R16 of tehas-standard, which has the details.
+Run its tool at an exact version, with `DISABLE_TELEMETRY=1`.
+
 ## Views, the port and presses
 
 A view runs in the host's sandboxed frame and talks only on the one
